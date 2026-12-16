@@ -9,6 +9,7 @@ import android.view.Display;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -20,6 +21,7 @@ import android.widget.FrameLayout;
 public class SecondaryPresentation extends Presentation {
     private FrameLayout container;
     private WebView webView;
+    private SettingsOverlay settingsOverlay;
     private String currentUrl = null;
 
     public SecondaryPresentation(Context outerContext, Display display) {
@@ -36,6 +38,11 @@ public class SecondaryPresentation extends Presentation {
         container.setBackgroundColor(Color.BLACK);
         buildWebView();
         container.addView(webView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        settingsOverlay = new SettingsOverlay(getContext(), () -> {
+            if (webView != null) webView.requestFocus();
+        });
+        container.addView(settingsOverlay.getView(), new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(container);
         if (currentUrl != null) {
@@ -57,6 +64,17 @@ public class SecondaryPresentation extends Presentation {
         ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (!request.isForMainFrame()) return false;
+                if ("http://127.0.0.1:8080/display-settings".equals(request.getUrl().toString())
+                        && "http://127.0.0.1:8080/?display=2".equals(view.getUrl())
+                        && settingsOverlay != null) {
+                    settingsOverlay.open();
+                }
+                return true;
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 if (view != null) {
@@ -76,7 +94,7 @@ public class SecondaryPresentation extends Presentation {
                         webView.destroy();
                     }
                     buildWebView();
-                    container.addView(webView, new FrameLayout.LayoutParams(
+                    container.addView(webView, 0, new FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                     if (currentUrl != null) {
                         webView.loadUrl(currentUrl);
@@ -89,10 +107,20 @@ public class SecondaryPresentation extends Presentation {
 
     public void loadDisplayUrl(String url) {
         if (url == null || url.equals(currentUrl)) return;
+        if (settingsOverlay != null) settingsOverlay.close();
         currentUrl = url;
         if (webView != null) {
             webView.loadUrl(url);
         }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (settingsOverlay != null && settingsOverlay.isOpen()) {
+            settingsOverlay.close();
+            return;
+        }
+        super.onBackPressed();
     }
 
     @Override

@@ -10,6 +10,8 @@
   <!-- CONNECTION / STATUS TOAST -->
   <div id="toastBanner" class="glass toast-banner" aria-live="polite"></div>
 
+  <img id="idleBackground" alt="" hidden>
+
   <!-- IDLE WELCOME SCREEN -->
   <div id="idleView">
     <div class="idle-hero">
@@ -23,27 +25,38 @@
         </div>
       </div>
 
-      <div class="glass join-card">
-        <div class="qr-box"><img id="qrImg" src="/api/qr.svg" alt="Join QR" style="width:100%;height:100%"></div>
-        <div>
-          <div class="pin-label">Screen Key</div>
-          <div class="pin-code" id="pinCode">----</div>
-          <div class="join-url" id="joinUrl">Connecting...</div>
+      <div id="welcomeInstructions">
+        <h1 class="share-heading">Share to this screen</h1>
+        <div class="glass join-card">
+          <div class="qr-box"><img id="qrImg" src="/api/qr.svg" alt="Join QR" style="width:100%;height:100%"></div>
+          <div>
+            <div class="pin-label">Scan to join · Screen key</div>
+            <div class="pin-code" id="pinCode">----</div>
+            <div class="join-url" id="joinUrl">Connecting...</div>
+          </div>
         </div>
       </div>
 
+      <div id="tvStandby" hidden>
+        <h1 class="share-heading">Ready to present</h1>
+        <p>Use the tabletop screen to join this room.</p>
+      </div>
+
       <div class="proto-row">
-        <span class="pill" id="pillWebrtc"><span class="dot blue"></span>Browser WebRTC</span>
+        <span class="pill" id="pillWebrtc"><span class="dot blue"></span>Share from a laptop</span>
         <span class="pill" id="pillHdmi" style="display:none"><span class="dot amber" id="hdmiDot"></span><span id="hdmiPillText">HDMI-IN</span></span>
         <span class="pill" id="connectedPill" style="display:none"><span class="dot green"></span><span id="connectedText"></span></span>
       </div>
       <div class="row" style="margin-top:4px">
         <button class="icon-btn" id="btnShowHdmiIdle" style="display:none;border-color:var(--emerald);color:#6ee7b7">Show HDMI-IN</button>
+        <button class="icon-btn" id="btnIdleMod">Moderator</button>
+        <button class="icon-btn" id="btnBackgrounds" hidden>Backgrounds</button>
+        <button class="icon-btn" id="btnTabletopClear" hidden>Clear stage</button>
         <button class="icon-btn" id="btnIdleSettings" style="display:none">Settings</button>
       </div>
     </div>
 
-    <aside class="glass schedule-panel">
+    <aside class="glass schedule-panel" id="schedulePanel" hidden>
       <h2>Room Schedule</h2>
       <div id="calendarList" style="display:flex;flex-direction:column;gap:12px">
         <div class="sched-item now">
@@ -52,7 +65,7 @@
         </div>
       </div>
       <div class="sched-item" id="hdmiCard" style="display:none;margin-top:auto">
-        <div class="sched-time">Wired Input (TC358840)</div>
+        <div class="sched-time">Wired input</div>
         <div class="sched-title" id="hdmiCardText">Ready for HDMI-IN source</div>
       </div>
     </aside>
@@ -77,6 +90,30 @@
     <div class="tile-grid" id="tileGrid"></div>
     <div class="glass dock-bar" id="dockBar" style="display:none"></div>
   </div>
+
+  <dialog class="glass background-dialog" id="backgroundDialog" aria-labelledby="backgroundTitle">
+    <form id="backgroundForm">
+      <h2 id="backgroundTitle">Display backgrounds</h2>
+      <p>Use a direct image URL. Leave a field blank to use the default background.</p>
+      <label class="field">Conference TV <input name="tv" type="url" placeholder="https://"></label>
+      <label class="field">Tabletop screen <input name="tabletop" type="url" placeholder="https://"></label>
+      <p role="status" id="backgroundStatus"></p>
+      <div class="row">
+        <button type="submit" class="btn btn-primary">Save backgrounds</button>
+        <button type="button" class="btn btn-ghost" id="btnCloseBackgrounds">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="glass background-dialog" id="clearStageDialog" aria-labelledby="clearStageTitle">
+    <form method="dialog">
+      <h2 id="clearStageTitle">Stop all wireless shares?</h2>
+      <div class="row">
+        <button class="btn btn-danger" value="clear">Clear stage</button>
+        <button class="btn btn-ghost" value="cancel" autofocus>Cancel</button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- MODERATOR SIDEBAR -->
   <aside id="modPanel" class="glass" style="display:none;position:fixed;top:68px;right:20px;bottom:20px;width:320px;z-index:25;padding:20px;flex-direction:column;gap:14px;overflow-y:auto">

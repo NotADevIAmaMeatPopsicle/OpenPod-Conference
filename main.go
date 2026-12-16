@@ -43,24 +43,27 @@ func rewriteMDNS(s, ip string) string {
 }
 
 type Config struct {
-	RoomName          string `json:"roomName"`
-	SignageURL        string `json:"signageUrl"`
-	SignageIdleSec    int    `json:"signageIdleSec"`
-	CalendarURL       string `json:"calendarUrl"`
-	ModerationEnabled bool   `json:"moderationEnabled"`
-	Locked            bool   `json:"locked"`
-	HDMIMode          string `json:"hdmiMode"`
-	EDIDProfile       string `json:"edidProfile"`
-	DualDisplayMode   string `json:"dualDisplayMode"`
-	DualDisplaySwap   bool   `json:"dualDisplaySwap"`
-	MQTTBroker        string `json:"mqttBroker"`
-	MQTTUser          string `json:"mqttUser"`
-	MQTTPass          string `json:"mqttPass"`
+	RoomName              string `json:"roomName"`
+	SignageURL            string `json:"signageUrl"`
+	SignageIdleSec        int    `json:"signageIdleSec"`
+	CalendarURL           string `json:"calendarUrl"`
+	ModerationEnabled     bool   `json:"moderationEnabled"`
+	Locked                bool   `json:"locked"`
+	HDMIMode              string `json:"hdmiMode"`
+	EDIDProfile           string `json:"edidProfile"`
+	DualDisplayMode       string `json:"dualDisplayMode"`
+	DualDisplaySwap       bool   `json:"dualDisplaySwap"`
+	TVBackgroundURL       string `json:"tvBackgroundUrl"`
+	TabletopBackgroundURL string `json:"tabletopBackgroundUrl"`
+	MQTTBroker            string `json:"mqttBroker"`
+	MQTTUser              string `json:"mqttUser"`
+	MQTTPass              string `json:"mqttPass"`
 }
 
 type Peer struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
+	ShareID  string `json:"-"`
 	Role     string `json:"role"` // "display" or "client"
 	Approved bool   `json:"approved"`
 	Sharing  bool   `json:"sharing"`
@@ -87,24 +90,24 @@ type HDMIStatus struct {
 }
 
 type Hub struct {
-	mu            sync.RWMutex
-	certMu        sync.RWMutex
-	pin           string
-	cfg           Config
-	cfgPath       string
-	dataDir       string
-	tlsCert       *tls.Certificate
-	peers         map[string]*Peer
-	cal           *CalendarManager
-	mqtt          *MQTTBridge
-	lanIP         string
-	host          string
-	osLabel       string
-	httpAdr       string
-	tlsAdr        string
-	hdmiURL       string
-	hdmi          HDMIStatus
-	hdmiMuted     bool
+	mu              sync.RWMutex
+	certMu          sync.RWMutex
+	pin             string
+	cfg             Config
+	cfgPath         string
+	dataDir         string
+	tlsCert         *tls.Certificate
+	peers           map[string]*Peer
+	cal             *CalendarManager
+	mqtt            *MQTTBridge
+	lanIP           string
+	host            string
+	osLabel         string
+	httpAdr         string
+	tlsAdr          string
+	hdmiURL         string
+	hdmi            HDMIStatus
+	hdmiMuted       bool
 	displayWidth    int
 	displayHeight   int
 	displayName     string
@@ -170,6 +173,8 @@ func (h *Hub) loadConfig() {
 			h.cfg.RoomName = saved.RoomName
 		}
 		h.cfg.SignageURL = saved.SignageURL
+		h.cfg.TVBackgroundURL = saved.TVBackgroundURL
+		h.cfg.TabletopBackgroundURL = saved.TabletopBackgroundURL
 		h.cfg.SignageIdleSec = saved.SignageIdleSec
 		h.cfg.CalendarURL = saved.CalendarURL
 		h.cfg.ModerationEnabled = saved.ModerationEnabled
@@ -190,12 +195,29 @@ func (h *Hub) loadConfig() {
 	}
 }
 
-func (h *Hub) saveConfigLocked() {
-	_ = os.MkdirAll(filepath.Dir(h.cfgPath), 0700)
-	b, err := json.MarshalIndent(h.cfg, "", "  ")
-	if err == nil {
-		_ = os.WriteFile(h.cfgPath, b, 0644)
+func (h *Hub) saveConfigLocked() error {
+	dir := filepath.Dir(h.cfgPath)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
 	}
+	b, err := json.MarshalIndent(h.cfg, "", "  ")
+	if err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, ".config-*.json")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, writeErr := f.Write(b)
+	closeErr := f.Close()
+	if writeErr != nil {
+		return writeErr
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(f.Name(), h.cfgPath)
 }
 
 func isConcreteEDIDProfile(p string) bool {
@@ -278,15 +300,15 @@ func (h *Hub) statePayloadLocked() map[string]any {
 		dualMode = "mirror"
 	}
 	return map[string]any{
-		"type":      "state",
-		"pin":       h.pin,
-		"config":    h.cfg,
-		"hostname":  h.host,
-		"os":        h.osLabel,
-		"lanIP":     h.lanIP,
-		"joinUrl":   fmt.Sprintf("https://%s%s/join.html", h.lanIP, h.tlsAdr),
-		"clients":   clients,
-		"hdmi":      hdmiSt,
+		"type":     "state",
+		"pin":      h.pin,
+		"config":   h.cfg,
+		"hostname": h.host,
+		"os":       h.osLabel,
+		"lanIP":    h.lanIP,
+		"joinUrl":  fmt.Sprintf("https://%s%s/join.html", h.lanIP, h.tlsAdr),
+		"clients":  clients,
+		"hdmi":     hdmiSt,
 		"dualDisplay": map[string]any{
 			"available":       h.displayCount >= 2,
 			"displayCount":    h.displayCount,
@@ -387,8 +409,10 @@ func (h *Hub) handleWS(w http.ResponseWriter, r *http.Request) {
 	}
 	defer ws.Close()
 
+	peerIP, _, _ := net.SplitHostPort(r.RemoteAddr)
+	localDisplay := net.ParseIP(peerIP).IsLoopback()
 	role := r.URL.Query().Get("role")
-	if role != "display" && role != "display2" {
+	if !localDisplay || (role != "display" && role != "display2") {
 		role = "client"
 	}
 	name := r.URL.Query().Get("name")
@@ -439,7 +463,6 @@ func (h *Hub) handleWS(w http.ResponseWriter, r *http.Request) {
 
 	_ = ws.WriteText(welcome)
 	h.broadcastState()
-	peerIP, _, _ := net.SplitHostPort(r.RemoteAddr)
 
 	defer func() {
 		h.mu.Lock()
@@ -464,11 +487,16 @@ func (h *Hub) handleWS(w http.ResponseWriter, r *http.Request) {
 
 		switch msgType {
 		case "offer":
+			shareID, _ := msg["shareId"].(string)
+			if role != "client" || shareID == "" || len(shareID) > 64 {
+				continue
+			}
 			h.mu.Lock()
 			p := h.peers[peerID]
 			approved := p != nil && p.Approved
 			if approved {
 				p.Sharing = true
+				p.ShareID = shareID
 				p.Docked = false
 			}
 			h.mu.Unlock()
@@ -484,7 +512,24 @@ func (h *Hub) handleWS(w http.ResponseWriter, r *http.Request) {
 			h.sendToDisplays(msg)
 			h.broadcastState()
 
+		case "first_frame":
+			if role != "display" {
+				continue
+			}
+			target, _ := msg["to"].(string)
+			shareID, _ := msg["shareId"].(string)
+			h.mu.RLock()
+			p := h.peers[target]
+			active := p != nil && p.Role == "client" && p.Sharing && !p.Docked && shareID != "" && p.ShareID == shareID
+			h.mu.RUnlock()
+			if active {
+				h.sendToPeer(target, msg)
+			}
+
 		case "answer", "ice":
+			if msgType == "answer" && role != "display" {
+				continue
+			}
 			if sdpMap, ok := msg["sdp"].(map[string]any); ok {
 				if sdpStr, ok := sdpMap["sdp"].(string); ok {
 					sdpMap["sdp"] = rewriteMDNS(sdpStr, peerIP)
@@ -495,25 +540,47 @@ func (h *Hub) handleWS(w http.ResponseWriter, r *http.Request) {
 					candMap["candidate"] = rewriteMDNS(candStr, peerIP)
 				}
 			}
-			if to, _ := msg["to"].(string); to != "" {
-				h.sendToPeer(to, msg)
-			} else {
+			shareID, _ := msg["shareId"].(string)
+			to, _ := msg["to"].(string)
+			clientID := peerID
+			if role == "display" {
+				clientID = to
+			}
+			h.mu.RLock()
+			p := h.peers[clientID]
+			active := p != nil && p.Role == "client" && p.Sharing && p.ShareID == shareID
+			h.mu.RUnlock()
+			if !active {
+				continue
+			}
+			if role == "display" {
+				h.sendToPeer(clientID, msg)
+			} else if role == "client" && to == "" {
 				h.sendToDisplays(msg)
 			}
 
 		case "stop_share":
+			shareID, _ := msg["shareId"].(string)
 			h.mu.Lock()
-			if p := h.peers[peerID]; p != nil {
+			p := h.peers[peerID]
+			matches := p != nil && shareID != "" && p.ShareID == shareID
+			if matches {
 				p.Sharing = false
+				p.ShareID = ""
 			}
 			h.mu.Unlock()
-			h.sendToDisplays(msg)
-			h.broadcastState()
+			if matches {
+				h.sendToDisplays(msg)
+				h.broadcastState()
+			}
 
 		case "annotate", "annotate_clear", "layout":
 			h.broadcastJSON(msg, peerID)
 
 		case "moderate":
+			if role != "display" && role != "display2" {
+				continue
+			}
 			action, _ := msg["action"].(string)
 			target, _ := msg["target"].(string)
 			h.mu.Lock()
@@ -779,6 +846,51 @@ func (h *Hub) handleAPI(w http.ResponseWriter, r *http.Request) {
 			"displayCount": dc,
 			"desiredEdid":  desired,
 		})
+
+	case "/api/display/backgrounds":
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		address, _, _ := net.SplitHostPort(r.RemoteAddr)
+		origin := r.Header.Get("Origin")
+		if !net.ParseIP(address).IsLoopback() || (origin != "" && origin != "http://"+r.Host && origin != "https://"+r.Host) {
+			http.Error(w, "use OpenPod display settings", http.StatusForbidden)
+			return
+		}
+		var body struct {
+			TV       string `json:"tv"`
+			Tabletop string `json:"tabletop"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&body); err != nil {
+			http.Error(w, "invalid background settings", http.StatusBadRequest)
+			return
+		}
+		body.TV = strings.TrimSpace(body.TV)
+		body.Tabletop = strings.TrimSpace(body.Tabletop)
+		for _, image := range []string{body.TV, body.Tabletop} {
+			if image == "" {
+				continue
+			}
+			parsed, err := url.Parse(image)
+			if err != nil || parsed.Hostname() == "" || parsed.User != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+				http.Error(w, "use an HTTP or HTTPS image URL", http.StatusBadRequest)
+				return
+			}
+		}
+		h.mu.Lock()
+		previous := h.cfg
+		h.cfg.TVBackgroundURL = body.TV
+		h.cfg.TabletopBackgroundURL = body.Tabletop
+		if err := h.saveConfigLocked(); err != nil {
+			h.cfg = previous
+			h.mu.Unlock()
+			http.Error(w, "could not save display backgrounds", http.StatusInternalServerError)
+			return
+		}
+		h.mu.Unlock()
+		h.broadcastState()
+		_ = json.NewEncoder(w).Encode(map[string]bool{"ok": true})
 
 	case "/api/display/dual":
 		if r.Method == http.MethodPost {
@@ -1077,10 +1189,10 @@ func main() {
 	hub := &Hub{
 		pin: randomPIN(),
 		cfg: Config{
-			RoomName:       *room,
-			SignageURL:     *signage,
-			SignageIdleSec: *signageSec,
-			CalendarURL:    *calURL,
+			RoomName:        *room,
+			SignageURL:      *signage,
+			SignageIdleSec:  *signageSec,
+			CalendarURL:     *calURL,
 			HDMIMode:        "auto",
 			EDIDProfile:     "auto",
 			DualDisplayMode: "mirror",

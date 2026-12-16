@@ -12,26 +12,26 @@
       <div class="brand-badge">OP</div>
       <div>
         <h1 style="font-size:22px" id="joinRoom">OpenPod Share</h1>
-        <div style="font-size:13px;color:var(--muted)" id="connStatus">Enter the 4-digit Screen Key shown on the display</div>
+        <div style="font-size:13px;color:var(--muted)" id="connStatus" role="status" aria-live="polite" aria-atomic="true">Enter the 4-digit Screen Key shown on the display</div>
       </div>
     </div>
 
-    <div id="loginBox" style="display:flex;flex-direction:column;gap:14px">
+    <form id="loginBox" style="display:flex;flex-direction:column;gap:14px">
       <div class="field">
         <label for="nameInput">Your Name</label>
         <input id="nameInput" placeholder="e.g. Alex" value="Guest">
       </div>
       <div class="field">
         <label for="pinInput">4-Digit Screen Key</label>
-        <input id="pinInput" inputmode="numeric" maxlength="4" placeholder="4829">
+        <input id="pinInput" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required placeholder="4829">
       </div>
       <button class="btn btn-primary" id="btnConnect">Connect to Room</button>
-    </div>
+    </form>
 
     <div id="controlsBox" style="display:none;flex-direction:column;gap:14px">
       <div class="join-col">
         <div class="row">
-          <button class="btn btn-primary" id="btnShare" style="flex:1">Share Screen (WebRTC)</button>
+          <button class="btn btn-primary" id="btnShare" style="flex:1">Share screen</button>
           <button class="btn btn-danger" id="btnStop" style="display:none;flex:1">Stop Sharing</button>
           <button class="btn btn-ghost" id="btnDisconnect">Disconnect</button>
         </div>
@@ -77,7 +77,7 @@
           <label id="lblDualDisplay">Dual Display</label>
           <div class="row">
             <button class="btn btn-ghost" data-dual-mode="mirror" style="flex:1">Mirror</button>
-            <button class="btn btn-ghost" data-dual-mode="welcome" style="flex:1">Welcome + Stage</button>
+            <button class="btn btn-ghost" data-dual-mode="welcome" style="flex:1">Tabletop + TV</button>
             <button class="btn btn-ghost" data-dual-mode="hdmi2" style="flex:1">HDMI-IN TV 2</button>
           </div>
           <div class="row">

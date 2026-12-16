@@ -240,8 +240,8 @@ public class SettingsOverlay {
         dualModeRow.setOrientation(LinearLayout.HORIZONTAL);
         btnDualMirror = makeBtn("Mirror");
         btnDualMirror.setOnClickListener(v -> runHdmiAction(() -> EngineApi.setDualDisplay("mirror", null), "Dual Display: Mirror"));
-        btnDualWelcome = makeBtn("Welcome + Stage");
-        btnDualWelcome.setOnClickListener(v -> runHdmiAction(() -> EngineApi.setDualDisplay("welcome", null), "Dual Display: Welcome + Stage"));
+        btnDualWelcome = makeBtn("Tabletop + TV");
+        btnDualWelcome.setOnClickListener(v -> runHdmiAction(() -> EngineApi.setDualDisplay("welcome", null), "Dual Display: Tabletop + TV"));
         btnDualHdmi2 = makeBtn("HDMI-IN TV 2");
         btnDualHdmi2.setOnClickListener(v -> runHdmiAction(() -> EngineApi.setDualDisplay("hdmi2", null), "Dual Display: Dedicated HDMI-IN TV 2"));
         addWeighted(dualModeRow, btnDualMirror, 1f, 0);

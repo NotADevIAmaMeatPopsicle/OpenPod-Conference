@@ -277,34 +277,39 @@ public class DisplayActivity extends Activity {
 
     private void syncDualDisplay(EngineApi.StatusSnapshot snap) {
         String dualMode = snap.dualDisplayMode != null ? snap.dualDisplayMode : "mirror";
-        if ("mirror".equals(dualMode) || !snap.running) {
-            dismissSecondary();
-            if (pageLoaded && !URL_DISPLAY_1.equals(currentMainUrl)) {
-                currentMainUrl = URL_DISPLAY_1;
-                if (webView != null) webView.loadUrl(URL_DISPLAY_1);
-            }
-            return;
-        }
         Display secDisplay = findSecondaryDisplay();
-        if (secDisplay == null) {
+        if ("mirror".equals(dualMode) || !snap.running || secDisplay == null) {
             dismissSecondary();
+            loadMainDisplayUrl(URL_DISPLAY_1);
             return;
         }
-        String wantMain = snap.dualDisplaySwap ? URL_DISPLAY_2 : URL_DISPLAY_1;
-        String wantSec = snap.dualDisplaySwap ? URL_DISPLAY_1 : URL_DISPLAY_2;
-        if (pageLoaded && !wantMain.equals(currentMainUrl)) {
-            currentMainUrl = wantMain;
-            if (webView != null) webView.loadUrl(wantMain);
-        }
+        DisplayManager displays = getSystemService(DisplayManager.class);
+        Display primary = displays == null ? null : displays.getDisplay(Display.DEFAULT_DISPLAY);
+        boolean stageOnSecondary = snap.dualDisplaySwap || primary == null || primary.getState() != Display.STATE_ON;
+        String wantMain = stageOnSecondary ? URL_DISPLAY_2 : URL_DISPLAY_1;
+        String wantSec = stageOnSecondary ? URL_DISPLAY_1 : URL_DISPLAY_2;
         if (secondaryPresentation != null && (!secondaryPresentation.isShowing()
                 || secondaryPresentation.getDisplay().getDisplayId() != secDisplay.getDisplayId())) {
             dismissSecondary();
         }
         if (secondaryPresentation == null) {
             secondaryPresentation = new SecondaryPresentation(this, secDisplay);
-            secondaryPresentation.show();
+            try {
+                secondaryPresentation.show();
+            } catch (WindowManager.InvalidDisplayException unplugged) {
+                dismissSecondary();
+                loadMainDisplayUrl(URL_DISPLAY_1);
+                return;
+            }
         }
+        loadMainDisplayUrl(wantMain);
         secondaryPresentation.loadDisplayUrl(wantSec);
+    }
+
+    private void loadMainDisplayUrl(String url) {
+        if (!pageLoaded || url.equals(currentMainUrl)) return;
+        currentMainUrl = url;
+        if (webView != null) webView.loadUrl(url);
     }
 
     private Display findSecondaryDisplay() {

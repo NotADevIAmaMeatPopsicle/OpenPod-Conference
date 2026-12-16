@@ -33,34 +33,66 @@
   }
   window.addEventListener('resize', resizePad);
 
-  btnConnect.onclick = () => {
+  let approved = false;
+  let attempt = null;
+  const form = loginBox;
+  const captureAvailable = () => !!navigator.mediaDevices?.getDisplayMedia;
+  const status = (message, tone = '') => {
+    connStatus.textContent = message;
+    connStatus.dataset.tone = tone;
+  };
+
+  function ready() {
+    btnShare.disabled = !approved || !captureAvailable();
+    btnShare.hidden = approved && !captureAvailable();
+    if (!approved) status('Waiting for approval. Ask the room host to approve you.', 'waiting');
+    else if (!captureAvailable()) status('Use this device to annotate. To share a screen, join from a supported laptop browser.');
+    else status('Ready to share. Choose a tab, window, or screen.');
+  }
+
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    if (ws) return;
     const name = document.getElementById('nameInput').value.trim() || 'Guest';
     const pin = document.getElementById('pinInput').value.trim();
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    ws = new WebSocket(`${proto}//${location.host}/ws?role=client&name=${encodeURIComponent(name)}&pin=${encodeURIComponent(pin)}`);
-    ws.onmessage = async (ev) => {
+    const socket = new WebSocket(`${proto}//${location.host}/ws?role=client&name=${encodeURIComponent(name)}&pin=${encodeURIComponent(pin)}`);
+    ws = socket;
+    btnConnect.disabled = true;
+    status('Joining room…');
+    let joinError = '';
+    const joinTimeout = setTimeout(() => {
+      joinError = 'Couldn’t reach the room. Check the room network and try again.';
+      socket.close();
+    }, 10000);
+    socket.onmessage = async (ev) => {
+      if (ws !== socket) return;
       const msg = JSON.parse(ev.data);
-      if (msg.type === 'error' || msg.type === 'kicked') {
-        connStatus.textContent = msg.message || 'Disconnected';
+      if (msg.type === 'kicked') {
+        joinError = 'The host removed you from the room. Ask the host before rejoining.';
+        socket.close();
+        return;
+      }
+      if (msg.type === 'error') {
+        if (attempt) {
+          failShare(msg.message);
+        } else {
+          joinError = msg.message === 'Invalid Screen Key' ? 'That screen key is incorrect. Check the TV and try again.' : msg.message;
+          status(joinError, 'error');
+        }
         return;
       }
       if (msg.type === 'welcome') {
+        clearTimeout(joinTimeout);
+        approved = msg.approved === true;
         loginBox.style.display = 'none';
         controlsBox.style.display = 'flex';
-        const wrap = document.querySelector('.join-wrap');
-        if (wrap) wrap.classList.add('connected');
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-          btnShare.disabled = true;
-          btnShare.style.opacity = '0.5';
-          btnShare.textContent = 'Screen Share (Desktop Browser Only)';
-          connStatus.textContent = `Connected as ${name} (Touchless Markup & Room Controls active; screen sharing requires a desktop browser)`;
-        } else {
-          btnShare.disabled = false;
-          btnShare.style.opacity = '';
-          btnShare.textContent = 'Share Screen (WebRTC)';
-          connStatus.textContent = `Connected as ${name}`;
-        }
+        document.querySelector('.join-wrap').classList.add('connected');
+        ready();
         setTimeout(resizePad, 50);
+      } else if (msg.type === 'approved') {
+        approved = true;
+        ready();
       } else if (msg.type === 'state') {
         document.getElementById('joinRoom').textContent = msg.config.roomName;
         const hasHdmi = !!(msg.capabilities && msg.capabilities.hdmiIn && msg.hdmi && msg.hdmi.available);
@@ -106,86 +138,129 @@
             btnDualSwap.style.borderColor = msg.dualDisplay.swap ? 'var(--accent)' : '';
           }
         }
-      } else if (msg.type === 'answer' && pc) {
-        await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
-      } else if (msg.type === 'ice' && pc && msg.candidate) {
-        try { await pc.addIceCandidate(new RTCIceCandidate(msg.candidate)); } catch (_) {}
-      } else if (msg.type === 'force_stop') {
+      } else if (attempt && msg.shareId === attempt.id) {
+        const current = attempt;
+        try {
+          if (msg.type === 'answer' && pc) {
+            current.remoteReady = pc.setRemoteDescription(msg.sdp);
+            await current.remoteReady;
+          } else if (msg.type === 'ice' && pc && msg.candidate) {
+            const connection = pc;
+            await current.remoteReady;
+            if (attempt === current) await connection.addIceCandidate(msg.candidate);
+          } else if (msg.type === 'first_frame' && current.offered) {
+            clearTimeout(current.timer);
+            status('On TV', 'live');
+          }
+        } catch (_) {
+          if (attempt === current && msg.type === 'answer') failShare('The TV couldn’t connect. Try sharing again.');
+        }
+      }
+      if (msg.type === 'force_stop' && attempt) {
         stopShare();
+        status('The host stopped your share. You can share again.');
       }
     };
-    ws.onclose = () => {
-      stopShare();
+    socket.onclose = () => {
+      clearTimeout(joinTimeout);
+      if (ws !== socket) return;
       ws = null;
-      const wrap = document.querySelector('.join-wrap');
-      if (wrap) wrap.classList.remove('connected');
+      stopShare();
+      approved = false;
+      document.querySelector('.join-wrap').classList.remove('connected');
       loginBox.style.display = 'flex';
       controlsBox.style.display = 'none';
-      if (!connStatus.textContent || connStatus.textContent.startsWith('Connected') || connStatus.textContent.startsWith('Sharing')) {
-        connStatus.textContent = 'Disconnected. Enter the 4-digit Screen Key to reconnect.';
-      }
+      btnConnect.disabled = false;
+      status(joinError || 'Disconnected. Check the room network and join again.', joinError ? 'error' : '');
     };
   };
 
   btnShare.onclick = async () => {
+    if (!approved || !captureAvailable() || attempt || ws?.readyState !== WebSocket.OPEN) return;
+    const current = { id: crypto.randomUUID(), offered: false, timer: null, candidates: [] };
+    attempt = current;
+    btnShare.style.display = 'none';
+    btnStop.style.display = 'inline-block';
+    btnStop.textContent = 'Cancel share';
+    status('Choose what to share in your browser.');
     try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-        connStatus.textContent = 'Screen sharing requires HTTPS (use https://<pod-ip>:8443/join.html)';
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true });
+      if (attempt !== current) {
+        stream.getTracks().forEach(track => track.stop());
         return;
       }
-      localStream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true });
-      pc = new RTCPeerConnection({ iceServers: [] });
-      localStream.getTracks().forEach(t => {
-        pc.addTrack(t, localStream);
-        t.onended = () => stopShare();
-      });
-      pc.onicecandidate = (ev) => {
-        if (ev.candidate && ws && ws.readyState === 1) {
-          ws.send(JSON.stringify({ type: 'ice', candidate: ev.candidate }));
+      localStream = stream;
+      const connection = new RTCPeerConnection({ iceServers: [] });
+      pc = connection;
+      stream.getTracks().forEach(track => connection.addTrack(track, stream));
+      stream.getVideoTracks()[0].onended = () => {
+        if (attempt === current) {
+          stopShare();
+          status('Sharing stopped. You can share again.');
         }
       };
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      ws.send(JSON.stringify({ type: 'offer', sdp: pc.localDescription }));
-      btnShare.style.display = 'none';
-      btnStop.style.display = 'inline-block';
-      connStatus.textContent = 'Sharing screen live to Pod display';
-    } catch (e) {
-      connStatus.textContent = 'Share canceled: ' + e.message;
+      connection.onicecandidate = ({ candidate }) => {
+        if (!candidate || attempt !== current || ws?.readyState !== WebSocket.OPEN) return;
+        const message = { type: 'ice', shareId: current.id, candidate };
+        if (current.offered) ws.send(JSON.stringify(message));
+        else current.candidates.push(message);
+      };
+      connection.onconnectionstatechange = () => {
+        if (attempt === current && ['failed', 'disconnected', 'closed'].includes(connection.connectionState)) {
+          failShare('The connection to the TV was interrupted. Try sharing again.');
+        }
+      };
+      await connection.setLocalDescription(await connection.createOffer());
+      if (attempt !== current) return;
+      ws.send(JSON.stringify({ type: 'offer', shareId: current.id, sdp: connection.localDescription }));
+      current.offered = true;
+      current.candidates.forEach(message => ws.send(JSON.stringify(message)));
+      current.candidates.length = 0;
+      btnStop.textContent = 'Stop sharing';
+      status('Connecting to the TV…', 'waiting');
+      current.timer = setTimeout(() => {
+        if (attempt === current) failShare('Your share didn’t reach the TV. Check the room display, then try again.');
+      }, 15000);
+    } catch (error) {
+      if (attempt !== current) return;
+      failShare(error.name === 'NotAllowedError'
+        ? 'Screen sharing was canceled or blocked. Choose a source or allow capture and try again.'
+        : 'Couldn’t start screen sharing. Check your browser permissions and try again.');
     }
   };
 
   function stopShare() {
-    if (localStream) {
-      localStream.getTracks().forEach(t => t.stop());
-      localStream = null;
+    const current = attempt;
+    attempt = null;
+    clearTimeout(current?.timer);
+    localStream?.getTracks().forEach(track => track.stop());
+    localStream = null;
+    pc?.close();
+    pc = null;
+    if (current?.offered && ws?.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'stop_share', shareId: current.id }));
     }
-    if (pc) {
-      try { pc.close(); } catch (_) {}
-      pc = null;
-    }
-    if (ws && ws.readyState === 1) {
-      ws.send(JSON.stringify({ type: 'stop_share' }));
-    }
-    btnShare.style.display = 'inline-block';
+    btnShare.textContent = 'Share screen';
+    btnShare.style.display = '';
     btnStop.style.display = 'none';
   }
-  btnStop.onclick = stopShare;
-  if (btnDisconnect) {
-    btnDisconnect.onclick = () => {
-      stopShare();
-      connStatus.textContent = 'Disconnected. Enter the 4-digit Screen Key to reconnect.';
-      if (ws) {
-        const s = ws;
-        ws = null;
-        try { s.close(); } catch (_) {}
-      }
-      const wrap = document.querySelector('.join-wrap');
-      if (wrap) wrap.classList.remove('connected');
-      loginBox.style.display = 'flex';
-      controlsBox.style.display = 'none';
-    };
+
+  function failShare(message) {
+    stopShare();
+    btnShare.textContent = 'Try again';
+    status(message, 'error');
+    btnShare.focus();
   }
+
+  btnStop.onclick = () => {
+    stopShare();
+    ready();
+    btnShare.focus();
+  };
+  btnDisconnect.onclick = () => {
+    stopShare();
+    ws?.close();
+  };
 
   // Touchless annotation pad
   function normPt(ev) {
@@ -291,6 +366,6 @@
   if (qPin) {
     document.getElementById('pinInput').value = qPin;
     try { history.replaceState(null, '', location.pathname); } catch (_) {}
-    btnConnect.click();
+    form.requestSubmit();
   }
 })();

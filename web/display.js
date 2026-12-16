@@ -25,6 +25,12 @@
   let hdmiDocked = false;
   let hdmiMutedByDock = false;
   let lastHdmiShowSeq = -1;
+  const isPodDisplay = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+  const backgroundDialog = document.getElementById('backgroundDialog');
+  const backgroundForm = document.getElementById('backgroundForm');
+  const backgroundStatus = document.getElementById('backgroundStatus');
+  const idleBackground = document.getElementById('idleBackground');
+  let backgroundURL = '';
   const isDisplay2 = new URLSearchParams(location.search).get('display') === '2';
   let lastActiveTs = Date.now();
   const CHROME_HIDE_MS = 3000;
@@ -196,13 +202,36 @@
     hdmiTile = null;
   }
 
+  function syncDisplayRole() {
+    const tabletopMode = state.dualDisplay?.available && state.dualDisplay.mode === 'welcome';
+    const tabletop = tabletopMode && isDisplay2;
+    const tvStandby = tabletopMode && !isDisplay2;
+    document.body.classList.toggle('tabletop', tabletop);
+    document.body.classList.toggle('tabletop-tv', tvStandby);
+    document.getElementById('welcomeInstructions').hidden = tvStandby;
+    document.getElementById('tvStandby').hidden = !tvStandby;
+    document.getElementById('btnIdleMod').hidden = !isPodDisplay || tvStandby || (isDisplay2 && !tabletop);
+    document.getElementById('btnBackgrounds').hidden = !isPodDisplay || tvStandby || (isDisplay2 && !tabletop);
+    document.getElementById('btnTabletopClear').hidden = !isPodDisplay || !tabletop;
+    document.getElementById('btnIdleSettings').hidden = tvStandby;
+    if (tabletop) signageView.classList.remove('active');
+
+    const image = (isDisplay2 ? state.config.tabletopBackgroundUrl : state.config.tvBackgroundUrl) || '';
+    if (image !== backgroundURL) {
+      backgroundURL = image;
+      idleBackground.hidden = true;
+      if (image) idleBackground.src = image;
+      else idleBackground.removeAttribute('src');
+    }
+  }
+
   function syncLayout() {
     if (!state) return;
     const hasWireless = !isDisplay2 && Array.from(peers.values()).some(p => !p.docked);
     const hdmiAvail = !!(state.capabilities && state.capabilities.hdmiIn && state.hdmi && state.hdmi.available);
     const hdmiLocked = hdmiAvail && state.hdmi.locked && state.hdmi.mode !== 'hidden';
     if (!hdmiLocked && hdmiDocked) hdmiDocked = false;
-    const dualMode = (state.dualDisplay && state.dualDisplay.mode) || 'mirror';
+    const dualMode = state.dualDisplay?.available ? state.dualDisplay.mode : 'mirror';
     const hdmiPinned = state.hdmi && (state.hdmi.mode === 'pinned' || state.hdmi.mode === 'persistent');
     let showHdmi = false;
     if (isDisplay2) {
@@ -275,12 +304,13 @@
 
   function renderCalendar(events) {
     const el = document.getElementById('calendarList');
-    if (!events || events.length === 0) {
-      el.innerHTML = `
-        <div class="sched-item now">
-          <div class="sched-time">Available Now</div>
-          <div class="sched-title">Open Collaboration Session</div>
-        </div>`;
+    const hasEvents = !!events?.length;
+    const showPanel = hasEvents || !!state?.capabilities?.hdmiIn;
+    document.getElementById('schedulePanel').hidden = !showPanel;
+    idleView.classList.toggle('with-sidebar', showPanel);
+    document.querySelector('#schedulePanel h2').hidden = !hasEvents;
+    if (!hasEvents) {
+      el.replaceChildren();
       return;
     }
     el.innerHTML = events.map(ev => `
@@ -306,14 +336,15 @@
       row.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
           <div>
-            <div style="font-weight:700;font-size:14px">${c.name}</div>
+            <div class="moderator-name" style="font-weight:700;font-size:14px"></div>
             <div style="font-size:12px;color:var(--muted)">${c.approved ? (c.sharing ? 'Sharing' : 'Connected') : 'Waiting Approval'}</div>
           </div>
           <div class="row">
-            ${!c.approved ? '<button class="icon-btn btn-ok" style="border-color:var(--emerald)">Accept</button>' : ''}
+            ${!c.approved ? '<button class="icon-btn btn-ok" style="border-color:var(--emerald)">Approve</button>' : ''}
             <button class="icon-btn btn-kick" style="border-color:var(--coral)">Remove</button>
           </div>
         </div>`;
+      row.querySelector('.moderator-name').textContent = c.name;
       const ok = row.querySelector('.btn-ok');
       if (ok) ok.onclick = () => ws.send(JSON.stringify({ type: 'moderate', action: 'approve', target: c.id }));
       row.querySelector('.btn-kick').onclick = () => ws.send(JSON.stringify({ type: 'moderate', action: 'kick', target: c.id }));
@@ -322,7 +353,7 @@
   }
 
   setInterval(() => {
-    if (!state || !state.config || !state.config.signageUrl || state.config.signageIdleSec <= 0) {
+    if (!state?.config.signageUrl || state.config.signageIdleSec <= 0 || document.body.classList.contains('tabletop')) {
       signageView.classList.remove('active');
       return;
     }
@@ -345,12 +376,13 @@
     tile.className = 'tile';
     tile.innerHTML = `
       <video autoplay muted playsinline></video>
-      <div class="tile-badge"><span class="dot blue"></span><span>${peerName} · WebRTC</span></div>
+      <div class="tile-badge"><span class="dot blue"></span><span></span></div>
       <div class="tile-actions">
         <button class="icon-btn btn-mute">Mute</button>
         <button class="icon-btn btn-dock">Dock</button>
       </div>
     `;
+    tile.querySelector('.tile-badge span:last-child').textContent = peerName;
     const video = tile.querySelector('video');
     const muteBtn = tile.querySelector('.btn-mute');
     tile.ondblclick = () => toggleFullscreen();
@@ -400,21 +432,53 @@
         startVideo();
       }
     };
-    pc.onicecandidate = (ev) => {
-      if (ev.candidate && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'ice', to: peerId, candidate: ev.candidate }));
+    const socket = ws;
+    const send = (type, payload = {}) => {
+      if (peers.get(peerId)?.pc !== pc || socket.readyState !== WebSocket.OPEN) return;
+      socket.send(JSON.stringify({ type, to: peerId, shareId: msg.shareId, ...payload }));
     };
+    let answered = false;
+    const outgoingICE = [];
+    const incomingICE = [];
+    pc.onicecandidate = ({ candidate }) => {
+      if (!candidate) return;
+      if (answered) send('ice', { candidate });
+      else outgoingICE.push(candidate);
+    };
+    if (typeof video.requestVideoFrameCallback === 'function') {
+      const confirmFrame = () => {
+        if (peers.get(peerId)?.pc !== pc) return;
+        if (stageView.classList.contains('active') && tile.isConnected && !document.hidden) {
+          send('first_frame');
+        } else {
+          video.requestVideoFrameCallback(confirmFrame);
+        }
+      };
+      video.requestVideoFrameCallback(confirmFrame);
+    }
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'failed' || pc.connectionState === 'closed' || pc.connectionState === 'disconnected') closePeer(peerId);
+      if (peers.get(peerId)?.pc === pc && ['failed', 'closed', 'disconnected'].includes(pc.connectionState)) {
+        closePeer(peerId);
+      }
     };
 
-    peers.set(peerId, { pc, tile, name: peerName, docked: false });
+    peers.set(peerId, { pc, tile, name: peerName, docked: false, shareId: msg.shareId, incomingICE });
     tileGrid.appendChild(tile);
     syncLayout();
 
-    await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
-    ws.send(JSON.stringify({ type: 'answer', to: peerId, sdp: pc.localDescription }));
+    try {
+      await pc.setRemoteDescription(msg.sdp);
+      for (const candidate of incomingICE.splice(0)) {
+        try { await pc.addIceCandidate(candidate); } catch (_) {}
+      }
+      await pc.setLocalDescription(await pc.createAnswer());
+      send('answer', { sdp: pc.localDescription });
+      answered = true;
+      outgoingICE.forEach(candidate => send('ice', { candidate }));
+      outgoingICE.length = 0;
+    } catch (_) {
+      if (peers.get(peerId)?.pc === pc) closePeer(peerId);
+    }
   }
 
   function closePeer(peerId) {
@@ -437,6 +501,10 @@
     annotCtx.stroke();
   }
 
+  document.getElementById('btnIdleMod').onclick = () => {
+    modPanel.style.display = modPanel.style.display === 'flex' ? 'none' : 'flex';
+  };
+
   function connect() {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const role = isDisplay2 ? 'display2' : 'display';
@@ -446,6 +514,7 @@
       switch (msg.type) {
         case 'state':
           state = msg;
+          syncDisplayRole();
           document.getElementById('roomName').textContent = msg.config.roomName;
           document.getElementById('stageRoom').textContent = msg.config.roomName;
           document.getElementById('pinCode').textContent = msg.pin;
@@ -459,9 +528,18 @@
               qrImg.src = `/api/qr.svg?pin=${encodeURIComponent(msg.pin)}&ip=${encodeURIComponent(msg.lanIP)}`;
             }
           }
-          signagePill.textContent = `Share anytime · ${msg.joinUrl} · PIN ${msg.pin}`;
+          if (document.body.classList.contains('tabletop-tv')) {
+            signagePill.textContent = 'Join from the tabletop screen';
+          } else {
+            signagePill.textContent = `Share anytime · ${msg.joinUrl} · PIN ${msg.pin}`;
+          }
           renderCalendar(msg.calendar);
           renderModPanel();
+          const pending = (msg.clients || []).filter(client => !client.approved).length;
+          const idleModerator = document.getElementById('btnIdleMod');
+          const moderatorLabel = pending ? `Moderator · ${pending} pending` : 'Moderator';
+          idleModerator.textContent = moderatorLabel;
+          document.getElementById('btnToggleMod').textContent = moderatorLabel;
           updateConnectedClients(msg.clients);
 
           const pillHdmi = document.getElementById('pillHdmi');
@@ -534,16 +612,23 @@
         case 'offer': await handleOffer(msg); break;
         case 'ice': {
           const p = peers.get(msg.from);
-          if (p && msg.candidate) { try { await p.pc.addIceCandidate(new RTCIceCandidate(msg.candidate)); } catch (_) {} }
+          if (!p || p.shareId !== msg.shareId || !msg.candidate) break;
+          if (!p.pc.remoteDescription) p.incomingICE.push(msg.candidate);
+          else { try { await p.pc.addIceCandidate(msg.candidate); } catch (_) {} }
           break;
         }
         case 'stop_share':
-        case 'peer_left': closePeer(msg.from || msg.id); break;
+          if (peers.get(msg.from)?.shareId === msg.shareId) closePeer(msg.from);
+          break;
+        case 'peer_left': closePeer(msg.id); break;
         case 'annotate': drawStroke(msg); break;
         case 'annotate_clear': annotCtx.clearRect(0, 0, annotCanvas.width, annotCanvas.height); break;
       }
     };
-    ws.onclose = () => setTimeout(connect, 1500);
+    ws.onclose = () => {
+      for (const peerId of peers.keys()) closePeer(peerId);
+      setTimeout(connect, 1500);
+    };
   }
 
   document.getElementById('btnToggleMod').onclick = () => {
@@ -573,6 +658,47 @@
     };
   }
   if (btnFullscreen) btnFullscreen.onclick = () => toggleFullscreen();
+  idleBackground.referrerPolicy = 'no-referrer';
+  idleBackground.onload = () => { idleBackground.hidden = false; };
+  idleBackground.onerror = () => { idleBackground.hidden = true; };
+
+  document.getElementById('btnBackgrounds').onclick = () => {
+    backgroundForm.elements.tv.value = state.config.tvBackgroundUrl || '';
+    backgroundForm.elements.tabletop.value = state.config.tabletopBackgroundUrl || '';
+    backgroundStatus.textContent = '';
+    backgroundDialog.showModal();
+  };
+  document.getElementById('btnCloseBackgrounds').onclick = () => backgroundDialog.close();
+  backgroundForm.onsubmit = async event => {
+    event.preventDefault();
+    const submit = backgroundForm.querySelector('[type="submit"]');
+    submit.disabled = true;
+    backgroundStatus.textContent = 'Saving backgrounds...';
+    try {
+      const { tv, tabletop } = backgroundForm.elements;
+      const response = await fetch('/api/display/backgrounds', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tv: tv.value, tabletop: tabletop.value })
+      });
+      backgroundStatus.textContent = response.ok
+        ? 'Backgrounds saved.'
+        : 'Could not save backgrounds. Check that both links use HTTP or HTTPS and try again.';
+    } catch (_) {
+      backgroundStatus.textContent = 'Could not reach OpenPod. Try again.';
+    } finally {
+      submit.disabled = false;
+    }
+  };
+  const clearStageDialog = document.getElementById('clearStageDialog');
+  document.getElementById('btnTabletopClear').onclick = () => {
+    clearStageDialog.returnValue = '';
+    clearStageDialog.showModal();
+  };
+  clearStageDialog.onclose = () => {
+    if (clearStageDialog.returnValue === 'clear') fetch('/api/clear', { method: 'POST' });
+  };
+
   const btnNativeSettings = document.getElementById('btnNativeSettings');
   const btnIdleSettings = document.getElementById('btnIdleSettings');
   if (window.OpenPodNative && typeof window.OpenPodNative.openSettings === 'function') {
@@ -584,6 +710,10 @@
       btnIdleSettings.style.display = 'inline-block';
       btnIdleSettings.onclick = () => window.OpenPodNative.openSettings();
     }
+  }
+  if (isPodDisplay && isDisplay2 && !window.OpenPodNative) {
+    btnIdleSettings.style.display = 'inline-block';
+    btnIdleSettings.onclick = () => { location.href = '/display-settings'; };
   }
   document.addEventListener('fullscreenchange', syncFullscreenBtn);
   ['mousemove', 'pointerdown', 'touchstart', 'keydown'].forEach(evName => {
