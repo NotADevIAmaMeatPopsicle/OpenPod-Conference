@@ -31,6 +31,11 @@
   const backgroundStatus = document.getElementById('backgroundStatus');
   const idleBackground = document.getElementById('idleBackground');
   let backgroundURL = '';
+  const roomActions = {};
+  function requestRoomControl(action) {
+    if (isPodDisplay) location.href = '/room-control/' + action;
+  }
+  window.openRoomControl = action => roomActions[action]?.();
   const isDisplay2 = new URLSearchParams(location.search).get('display') === '2';
   let lastActiveTs = Date.now();
   const CHROME_HIDE_MS = 3000;
@@ -217,6 +222,8 @@
     if (tabletop) signageView.classList.remove('active');
 
     const image = (isDisplay2 ? state.config.tabletopBackgroundUrl : state.config.tvBackgroundUrl) || '';
+    document.body.classList.toggle('scenic', ['/alpine-air.webp', '/coastal-calm.webp', '/lunar-quiet.webp'].includes(image));
+    document.body.classList.toggle('coastal', image === '/coastal-calm.webp');
     if (image !== backgroundURL) {
       backgroundURL = image;
       idleBackground.hidden = true;
@@ -501,7 +508,8 @@
     annotCtx.stroke();
   }
 
-  document.getElementById('btnIdleMod').onclick = () => {
+  document.getElementById('btnIdleMod').onclick = () => requestRoomControl('moderator');
+  roomActions.moderator = () => {
     modPanel.style.display = modPanel.style.display === 'flex' ? 'none' : 'flex';
   };
 
@@ -538,7 +546,7 @@
           const pending = (msg.clients || []).filter(client => !client.approved).length;
           const idleModerator = document.getElementById('btnIdleMod');
           const moderatorLabel = pending ? `Moderator · ${pending} pending` : 'Moderator';
-          idleModerator.textContent = moderatorLabel;
+          idleModerator.querySelector('.control-label').textContent = moderatorLabel;
           document.getElementById('btnToggleMod').textContent = moderatorLabel;
           updateConnectedClients(msg.clients);
 
@@ -631,10 +639,7 @@
     };
   }
 
-  document.getElementById('btnToggleMod').onclick = () => {
-    modPanel.style.display = modPanel.style.display === 'none' ? 'flex' : 'none';
-    showStageChrome();
-  };
+  document.getElementById('btnToggleMod').onclick = () => requestRoomControl('moderator');
   document.getElementById('btnCloseMod').onclick = () => {
     modPanel.style.display = 'none';
     scheduleChromeHide();
@@ -662,9 +667,43 @@
   idleBackground.onload = () => { idleBackground.hidden = false; };
   idleBackground.onerror = () => { idleBackground.hidden = true; };
 
-  document.getElementById('btnBackgrounds').onclick = () => {
-    backgroundForm.elements.tv.value = state.config.tvBackgroundUrl || '';
-    backgroundForm.elements.tabletop.value = state.config.tabletopBackgroundUrl || '';
+  const wallpaperPreview = document.getElementById('wallpaperPreview');
+  const wallpapers = [
+    ['', 'OpenPod default'],
+    ['/alpine-air.webp', 'Alpine Air'],
+    ['/coastal-calm.webp', 'Coastal Calm'],
+    ['/lunar-quiet.webp', 'Lunar Quiet'],
+    ['custom', 'Custom image URL']
+  ];
+  function showWallpaperPreview(side) {
+    const input = backgroundForm.elements[side];
+    const preset = backgroundForm.elements[side + 'Preset'].value;
+    input.hidden = preset !== 'custom';
+    input.disabled = input.hidden;
+    const image = preset === 'custom' ? input.value : preset;
+    wallpaperPreview.hidden = !image;
+    if (image) wallpaperPreview.src = image;
+    else wallpaperPreview.removeAttribute('src');
+  }
+  wallpaperPreview.referrerPolicy = 'no-referrer';
+  wallpaperPreview.onerror = () => { wallpaperPreview.hidden = true; };
+  for (const side of ['tv', 'tabletop']) {
+    const selector = backgroundForm.elements[side + 'Preset'];
+    for (const [value, label] of wallpapers) selector.add(new Option(label, value));
+    selector.onchange = () => showWallpaperPreview(side);
+    backgroundForm.elements[side].onchange = () => showWallpaperPreview(side);
+  }
+  document.getElementById('btnBackgrounds').onclick = () => requestRoomControl('backgrounds');
+  roomActions.backgrounds = () => {
+    if (!state) return;
+    for (const side of ['tv', 'tabletop']) {
+      const image = state.config[side + 'BackgroundUrl'] || '';
+      const known = wallpapers.some(([value]) => value === image);
+      backgroundForm.elements[side + 'Preset'].value = known ? image : 'custom';
+      backgroundForm.elements[side].value = known ? '' : image;
+      showWallpaperPreview(side);
+    }
+    showWallpaperPreview(isDisplay2 ? 'tabletop' : 'tv');
     backgroundStatus.textContent = '';
     backgroundDialog.showModal();
   };
@@ -675,11 +714,14 @@
     submit.disabled = true;
     backgroundStatus.textContent = 'Saving backgrounds...';
     try {
-      const { tv, tabletop } = backgroundForm.elements;
+      const selectedImage = side => {
+        const preset = backgroundForm.elements[side + 'Preset'].value;
+        return preset === 'custom' ? backgroundForm.elements[side].value : preset;
+      };
       const response = await fetch('/api/display/backgrounds', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tv: tv.value, tabletop: tabletop.value })
+        body: JSON.stringify({ tv: selectedImage('tv'), tabletop: selectedImage('tabletop') })
       });
       backgroundStatus.textContent = response.ok
         ? 'Backgrounds saved.'
@@ -691,7 +733,8 @@
     }
   };
   const clearStageDialog = document.getElementById('clearStageDialog');
-  document.getElementById('btnTabletopClear').onclick = () => {
+  document.getElementById('btnTabletopClear').onclick = () => requestRoomControl('clear');
+  roomActions.clear = () => {
     clearStageDialog.returnValue = '';
     clearStageDialog.showModal();
   };
@@ -707,19 +750,20 @@
       btnNativeSettings.onclick = () => window.OpenPodNative.openSettings();
     }
     if (btnIdleSettings) {
-      btnIdleSettings.style.display = 'inline-block';
+      btnIdleSettings.style.display = '';
       btnIdleSettings.onclick = () => window.OpenPodNative.openSettings();
     }
   }
   if (isPodDisplay && isDisplay2 && !window.OpenPodNative) {
-    btnIdleSettings.style.display = 'inline-block';
-    btnIdleSettings.onclick = () => { location.href = '/display-settings'; };
+    btnIdleSettings.style.display = '';
+    btnIdleSettings.onclick = () => requestRoomControl('settings');
   }
   document.addEventListener('fullscreenchange', syncFullscreenBtn);
   ['mousemove', 'pointerdown', 'touchstart', 'keydown'].forEach(evName => {
     window.addEventListener(evName, () => showStageChrome(), { passive: true });
   });
-  document.getElementById('btnClearAll').onclick = () => {
+  document.getElementById('btnClearAll').onclick = () => requestRoomControl('stage-clear');
+  roomActions['stage-clear'] = () => {
     fetch('/api/clear');
     hdmiDocked = true;
     if (state && state.hdmi && state.hdmi.locked && !state.hdmi.audioMuted) {

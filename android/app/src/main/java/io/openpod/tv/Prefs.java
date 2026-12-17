@@ -18,6 +18,14 @@ public final class Prefs {
 
     private Prefs() {}
 
+    public static boolean opensRoomOnBoot(Context ctx) {
+        return sp(ctx).getBoolean("open_room_on_boot", false);
+    }
+
+    public static void setOpenRoomOnBoot(Context ctx, boolean enabled) {
+        sp(ctx).edit().putBoolean("open_room_on_boot", enabled).apply();
+    }
+
     private static SharedPreferences sp(Context ctx) {
         return ctx.getApplicationContext().getSharedPreferences(NAME, Context.MODE_PRIVATE);
     }

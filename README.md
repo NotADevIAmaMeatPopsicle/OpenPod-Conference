@@ -88,7 +88,11 @@ Connect both displays and select **Settings → Dual Display → Tabletop + TV**
 
 The tabletop shows the join QR, room key, moderator controls, and Settings while the TV handles presentations. When Android reports the tabletop disconnected, the welcome screen returns to the remaining TV when idle. Some SP8096 Android builds keep advertising the inner HDMI 2 output as a built-in display after unplugging it. In that case, switch to **Mirror** to put the welcome screen on the TV. The selected layout returns when the tabletop reconnects.
 
-Open **Backgrounds** from the tabletop, or from the idle TV in single-display use, to set independent idle backgrounds. Enter direct HTTP or HTTPS image URLs reachable from the Pod. A LAN image server works without internet access. Blank fields use the default background. Custom backgrounds are separate from signage and do not cover active presentations.
+Open **Backgrounds** from the tabletop, or from the idle TV in single-display use, to choose independent wallpapers. **Alpine Air**, **Coastal Calm**, and **Lunar Quiet** ship with the app and work offline. For a custom wallpaper, enter a direct HTTP or HTTPS image URL reachable from the Pod. Wallpaper only appears while the display is idle.
+
+Use **Settings → Open room screens after reboot** to bring both screens back automatically. Grant Android's **Display over other apps** permission when prompted so OpenPod can bring its display activity forward after boot. The saved display assignments are reused.
+
+Use **Settings → Set settings PIN** to require a separate 4- to 8-digit PIN for the settings drawer, moderation, background changes, and clearing the stage from the room displays. The room's join key continues to work independently. While enabled, LAN guests can share but cannot use the room hardware configuration controls.
 
 ## Configuration
 

@@ -95,7 +95,7 @@
         ready();
       } else if (msg.type === 'state') {
         document.getElementById('joinRoom').textContent = msg.config.roomName;
-        const hasHdmi = !!(msg.capabilities && msg.capabilities.hdmiIn && msg.hdmi && msg.hdmi.available);
+        const hasHdmi = !msg.settingsLocked && !!(msg.capabilities && msg.capabilities.hdmiIn && msg.hdmi && msg.hdmi.available);
         latestHdmi = hasHdmi ? msg.hdmi : null;
         if (secHdmiControl) secHdmiControl.style.display = hasHdmi ? 'flex' : 'none';
         if (secHdmiEdid) secHdmiEdid.style.display = hasHdmi ? 'flex' : 'none';
@@ -121,7 +121,7 @@
             b.style.borderColor = (b.getAttribute('data-edid') === activeEdidMode) ? 'var(--accent)' : '';
           });
         }
-        const hasDual = !!(msg.capabilities && msg.capabilities.dualDisplay && msg.dualDisplay && msg.dualDisplay.available);
+        const hasDual = !msg.settingsLocked && !!(msg.capabilities && msg.capabilities.dualDisplay && msg.dualDisplay && msg.dualDisplay.available);
         latestDual = hasDual ? msg.dualDisplay : null;
         if (secDualDisplay) secDualDisplay.style.display = hasDual ? 'flex' : 'none';
         if (hasDual) {

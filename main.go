@@ -330,7 +330,8 @@ func (h *Hub) statePayloadLocked() map[string]any {
 			"hdmiIn":      hdmiSt.Available,
 			"dualDisplay": h.displayCount >= 2,
 		},
-		"timestamp": time.Now().Unix(),
+		"timestamp":      time.Now().Unix(),
+		"settingsLocked": h.settingsLocked(),
 	}
 }
 
@@ -410,7 +411,7 @@ func (h *Hub) handleWS(w http.ResponseWriter, r *http.Request) {
 	defer ws.Close()
 
 	peerIP, _, _ := net.SplitHostPort(r.RemoteAddr)
-	localDisplay := net.ParseIP(peerIP).IsLoopback()
+	localDisplay := localRoomRequest(r)
 	role := r.URL.Query().Get("role")
 	if !localDisplay || (role != "display" && role != "display2") {
 		role = "client"
@@ -620,7 +621,29 @@ func (h *Hub) handleWS(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (h *Hub) settingsLocked() bool {
+	_, err := os.Stat(filepath.Join(filepath.Dir(h.cfgPath), "settings-pin"))
+	return err == nil
+}
+
+func localRoomRequest(r *http.Request) bool {
+	address, _, _ := net.SplitHostPort(r.RemoteAddr)
+	origin := r.Header.Get("Origin")
+	return net.ParseIP(address).IsLoopback() &&
+		(origin == "" || origin == "http://"+r.Host || origin == "https://"+r.Host)
+}
+
 func (h *Hub) handleAPI(w http.ResponseWriter, r *http.Request) {
+	if !localRoomRequest(r) && h.settingsLocked() {
+		switch r.URL.Path {
+		case "/api/config", "/api/pin/rotate", "/api/clear", "/api/network/refresh",
+			"/api/display/info", "/api/display/dual", "/api/display/backgrounds",
+			"/api/hdmi/mode", "/api/hdmi/audio", "/api/hdmi/init", "/api/hdmi/edid":
+			http.Error(w, "room controls are locked; use the Pod display", http.StatusForbidden)
+			return
+		}
+	}
+
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
@@ -852,9 +875,7 @@ func (h *Hub) handleAPI(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		address, _, _ := net.SplitHostPort(r.RemoteAddr)
-		origin := r.Header.Get("Origin")
-		if !net.ParseIP(address).IsLoopback() || (origin != "" && origin != "http://"+r.Host && origin != "https://"+r.Host) {
+		if !localRoomRequest(r) {
 			http.Error(w, "use OpenPod display settings", http.StatusForbidden)
 			return
 		}
@@ -869,7 +890,8 @@ func (h *Hub) handleAPI(w http.ResponseWriter, r *http.Request) {
 		body.TV = strings.TrimSpace(body.TV)
 		body.Tabletop = strings.TrimSpace(body.Tabletop)
 		for _, image := range []string{body.TV, body.Tabletop} {
-			if image == "" {
+			switch image {
+			case "", "/alpine-air.webp", "/coastal-calm.webp", "/lunar-quiet.webp":
 				continue
 			}
 			parsed, err := url.Parse(image)

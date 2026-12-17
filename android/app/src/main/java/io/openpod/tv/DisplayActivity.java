@@ -158,6 +158,11 @@ public class DisplayActivity extends Activity {
         webView.addJavascriptInterface(new JsBridge(), "OpenPodNative");
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return RoomControl.intercept(view, request, settingsOverlay);
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 splashView.setVisibility(View.GONE);

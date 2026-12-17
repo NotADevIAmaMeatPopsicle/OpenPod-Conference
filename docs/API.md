@@ -33,7 +33,7 @@ All Pod HTTP endpoints are served on the `-http` listener (default `:8080`, boun
 | `POST` | `/api/hdmi/edid` | Set HDMI-IN resolution profile (`{"profile":"auto"\|"1080p60-audio"\|"720p60-audio"\|"xga-1024x768"\|"vga-640x480"}`) and trigger `TC358840` EDID + HPD renegotiation. |
 | `POST` | `/api/hdmi/init` | Re-initialize the front-panel `TC358840` bridge and toggle HPD (`POST /reinit`). |
 | `POST` | `/api/display/info` | Receive attached TV physical modes (`width`, `height`, `name`, `displayCount`, `secondaryWidth`, `secondaryHeight`, `secondaryName`) from `DisplayManager` so `"auto"` selects the highest matching EDID up to `1080p60` and sets `capabilities.dualDisplay` when `displayCount >= 2`. |
-| `POST` | `/api/display/backgrounds` | Save independent idle backgrounds with `{"tv":"https://...","tabletop":"https://..."}`. Use empty strings to restore defaults. Pod-local display settings only. |
+| `POST` | `/api/display/backgrounds` | Save independent idle backgrounds. Supply a direct image URL or one of `/alpine-air.webp`, `/coastal-calm.webp`, and `/lunar-quiet.webp` for each of `tv` and `tabletop`. Use empty strings to restore defaults. Pod-local display settings only. |
 | `POST` | `/api/display/dual` | Switch Dual-Display layout (`{"mode":"mirror"\|"welcome"\|"hdmi2","swap":true\|false}`) when `capabilities.dualDisplay` is `true` (defaults to `mirror`, keeping single-TV behavior unchanged). |
 
 ### Local HDMI-IN Daemon Loopback (`127.0.0.1:8085`, `daemon/pod-hdmi-daemon.c`)

@@ -65,13 +65,7 @@ public class SecondaryPresentation extends Presentation {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                if (!request.isForMainFrame()) return false;
-                if ("http://127.0.0.1:8080/display-settings".equals(request.getUrl().toString())
-                        && "http://127.0.0.1:8080/?display=2".equals(view.getUrl())
-                        && settingsOverlay != null) {
-                    settingsOverlay.open();
-                }
-                return true;
+                return RoomControl.intercept(view, request, settingsOverlay) || request.isForMainFrame();
             }
 
             @Override

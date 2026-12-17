@@ -28,6 +28,8 @@ public class SettingsOverlay {
     private TextView diagText;
     private Button btnOverlayPerm;
     private Button btnFirstFocus;
+    private Button btnSettingsPin;
+    private Switch swOpenRoom;
     private LinearLayout hdmiSection;
     private Button btnHdmiAuto;
     private Button btnHdmiPin;
@@ -94,6 +96,10 @@ public class SettingsOverlay {
     }
 
     public void open() {
+        SettingsPin.authorize(ctx, this::openUnlocked);
+    }
+
+    void openUnlocked() {
         syncFromState();
         rootContainer.setVisibility(View.VISIBLE);
         if (btnFirstFocus != null) {
@@ -270,7 +276,14 @@ public class SettingsOverlay {
         });
         drawer.addView(swShowInd);
 
-        swBoot = makeSwitch("Launch on boot");
+        swOpenRoom = makeSwitch("Open room screens after reboot");
+        drawer.addView(swOpenRoom, rowMargin());
+
+        btnSettingsPin = makeBtn("Set settings PIN");
+        btnSettingsPin.setOnClickListener(v -> SettingsPin.configure(ctx, this::updateSecurityControls));
+        drawer.addView(btnSettingsPin, rowMargin());
+
+        swBoot = makeSwitch("Start background engine after reboot");
         swBoot.setOnCheckedChangeListener((b, checked) -> Prefs.setLaunchOnBoot(ctx, checked));
         drawer.addView(swBoot);
 
@@ -361,6 +374,10 @@ public class SettingsOverlay {
         swKeepBg.setChecked(Prefs.isKeepRunningInBackground(ctx));
         swShowInd.setChecked(Prefs.isShowBackgroundIndicator(ctx));
         swBoot.setChecked(Prefs.isLaunchOnBoot(ctx));
+        swOpenRoom.setOnCheckedChangeListener(null);
+        swOpenRoom.setChecked(Prefs.opensRoomOnBoot(ctx));
+        swOpenRoom.setOnCheckedChangeListener((button, enabled) -> setOpenRoom(enabled));
+        updateSecurityControls();
 
         etRoom.setText(snap.running && !snap.roomName.isEmpty() ? snap.roomName : Prefs.getRoomName(ctx));
         etSignageUrl.setText(Prefs.getSignageUrl(ctx));
@@ -430,6 +447,25 @@ public class SettingsOverlay {
                 rootContainer.post(() -> setFeedback("Save error: " + e.getMessage()));
             }
         }).start();
+    }
+
+    private void setOpenRoom(boolean enabled) {
+        Prefs.setOpenRoomOnBoot(ctx, enabled);
+        if (enabled && !Settings.canDrawOverlays(ctx)) {
+            new android.app.AlertDialog.Builder(ctx)
+                    .setTitle("Allow OpenPod to open at startup")
+                    .setMessage("Enable Display over other apps for OpenPod, then return here.")
+                    .setPositiveButton("Open Android settings", (dialog, which) -> btnOverlayPerm.performClick())
+                    .setNegativeButton("Later", null)
+                    .show();
+        }
+        updateSecurityControls();
+    }
+
+    private void updateSecurityControls() {
+        btnSettingsPin.setText(SettingsPin.enabled(ctx) ? "Change or remove settings PIN" : "Set settings PIN");
+        swOpenRoom.setText(Prefs.opensRoomOnBoot(ctx) && !Settings.canDrawOverlays(ctx)
+                ? "Open room screens after reboot (permission needed)" : "Open room screens after reboot");
     }
 
     private void setFeedback(String s) {

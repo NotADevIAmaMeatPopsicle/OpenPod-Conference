@@ -15,31 +15,32 @@
   <!-- IDLE WELCOME SCREEN -->
   <div id="idleView">
     <div class="idle-hero">
-      <div>
-        <div class="brand-row">
-          <div class="brand-badge">OP</div>
-          <div>
-            <div class="room-title" id="roomName">Conference Room A</div>
-            <div class="clock-sub" id="clockText">--:--</div>
+      <header class="room-header">
+        <div class="room-wordmark"><span class="brand-badge" aria-hidden="true">OP</span>OpenPod</div>
+        <div class="clock-sub" id="clockText">--:--</div>
+      </header>
+
+      <div class="room-welcome">
+        <h1 class="room-title" id="roomName">Conference Room A</h1>
+        <div id="welcomeInstructions">
+          <h2 class="share-heading">Share to this screen</h2>
+          <div class="join-card">
+            <div class="join-details">
+              <div class="pin-label">Screen key</div>
+              <div class="pin-code" id="pinCode">----</div>
+              <div class="join-url" id="joinUrl">Connecting...</div>
+            </div>
+            <div class="qr-instructions">
+              <div class="qr-box"><img id="qrImg" src="/api/qr.svg" alt="Scan to join the room" width="200" height="200"></div>
+              <span>Scan to join</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div id="welcomeInstructions">
-        <h1 class="share-heading">Share to this screen</h1>
-        <div class="glass join-card">
-          <div class="qr-box"><img id="qrImg" src="/api/qr.svg" alt="Join QR" style="width:100%;height:100%"></div>
-          <div>
-            <div class="pin-label">Scan to join · Screen key</div>
-            <div class="pin-code" id="pinCode">----</div>
-            <div class="join-url" id="joinUrl">Connecting...</div>
-          </div>
+        <div id="tvStandby" hidden>
+          <h2 class="share-heading">Ready to present</h2>
+          <p>Use the tabletop screen to join this room.</p>
         </div>
-      </div>
-
-      <div id="tvStandby" hidden>
-        <h1 class="share-heading">Ready to present</h1>
-        <p>Use the tabletop screen to join this room.</p>
       </div>
 
       <div class="proto-row">
@@ -47,12 +48,12 @@
         <span class="pill" id="pillHdmi" style="display:none"><span class="dot amber" id="hdmiDot"></span><span id="hdmiPillText">HDMI-IN</span></span>
         <span class="pill" id="connectedPill" style="display:none"><span class="dot green"></span><span id="connectedText"></span></span>
       </div>
-      <div class="row" style="margin-top:4px">
+      <div class="row room-controls" role="group" aria-label="Room controls">
         <button class="icon-btn" id="btnShowHdmiIdle" style="display:none;border-color:var(--emerald);color:#6ee7b7">Show HDMI-IN</button>
-        <button class="icon-btn" id="btnIdleMod">Moderator</button>
-        <button class="icon-btn" id="btnBackgrounds" hidden>Backgrounds</button>
-        <button class="icon-btn" id="btnTabletopClear" hidden>Clear stage</button>
-        <button class="icon-btn" id="btnIdleSettings" style="display:none">Settings</button>
+        <button class="icon-btn" id="btnIdleMod"><span class="control-icon people" aria-hidden="true"></span><span class="control-label">Moderator</span></button>
+        <button class="icon-btn" id="btnBackgrounds" hidden><span class="control-icon picture" aria-hidden="true"></span><span class="control-label">Backgrounds</span></button>
+        <button class="icon-btn" id="btnTabletopClear" hidden><span class="control-icon clear" aria-hidden="true"></span><span class="control-label">Clear stage</span></button>
+        <button class="icon-btn" id="btnIdleSettings" style="display:none"><span class="control-icon gear" aria-hidden="true"></span><span class="control-label">Settings</span></button>
       </div>
     </div>
 
@@ -94,9 +95,15 @@
   <dialog class="glass background-dialog" id="backgroundDialog" aria-labelledby="backgroundTitle">
     <form id="backgroundForm">
       <h2 id="backgroundTitle">Display backgrounds</h2>
-      <p>Use a direct image URL. Leave a field blank to use the default background.</p>
-      <label class="field">Conference TV <input name="tv" type="url" placeholder="https://"></label>
-      <label class="field">Tabletop screen <input name="tabletop" type="url" placeholder="https://"></label>
+      <img id="wallpaperPreview" alt="" hidden>
+      <label class="field">Conference TV
+        <select name="tvPreset" aria-label="Conference TV wallpaper"></select>
+        <input name="tv" type="url" aria-label="Conference TV custom image URL" placeholder="https://" hidden>
+      </label>
+      <label class="field">Tabletop screen
+        <select name="tabletopPreset" aria-label="Tabletop wallpaper"></select>
+        <input name="tabletop" type="url" aria-label="Tabletop custom image URL" placeholder="https://" hidden>
+      </label>
       <p role="status" id="backgroundStatus"></p>
       <div class="row">
         <button type="submit" class="btn btn-primary">Save backgrounds</button>
