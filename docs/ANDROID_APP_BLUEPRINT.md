@@ -1,9 +1,9 @@
-# OpenPod Android TV App Blueprint (`io.openpod.tv`)
+# OpenPod Conference Android TV App Blueprint (`io.openpod.tv`)
 
-Engineering blueprint and build tracker for the self-contained **OpenPod Android TV APK** targeting reclaimed Mersive Solstice Pod Gen3 (`SP8096`) units running Android 15 (`Solstice-Pod-Android`), with zero `adb` scripts, no browser address bars, and no dead UI controls.
+Engineering blueprint and build tracker for the self-contained **OpenPod Conference Android TV APK** targeting reclaimed Mersive Solstice Pod Gen3 (`SP8096`) units running Android 15 (`OpenPod-Android`), with zero `adb` scripts, no browser address bars, and no dead UI controls.
 
-> **Target hardware:** `SP8096` (Snapdragon 820 `APQ8096`, `4 GB` RAM, `32 GB` eMMC, `4096x2160` HDMI 1 + `1080p60` HDMI 2, front `TC358840` HDMI-IN, Gigabit Ethernet, `QCA6174A` 5 GHz Wi-Fi).
-> **OS baseline:** Android 15 (`LineageOS 22.2`, `Solstice-Pod-Android`).
+> **Target hardware:** `SP8096` (Snapdragon 820 `APQ8096`, `4 GB` RAM, `16 GB` eMMC, `4096x2160` HDMI 1 + `1080p60` HDMI 2, front `TC358840` HDMI-IN, Gigabit Ethernet, `QCA6174A` 5 GHz Wi-Fi).
+> **OS baseline:** Android 15 (`LineageOS 22.2`, `OpenPod-Android`).
 
 ---
 
@@ -28,7 +28,7 @@ Live testing on `SP8096` Android 15 hardware uncovered several WebView and WebRT
 * **Auto-hiding active stage:** Edge-to-edge layout (`#stageView.single-tile` zero padding/radius), floating top HUD and tile badges fading out after 3 seconds (`chrome-hidden`), waking cleanly on pointer/touch/key events, and keeping `.dock-bar` hidden when zero tiles are docked.
 * **Session connect/disconnect acknowledgement & presenter exit:** Keep the 4-second TV toast (`<Name> connected` / `<Name> disconnected`), the idle `Connected: <names>` status pill, and the presenter **Disconnect** button on `join.html`.
 * **Desktop vs. mobile browser clarity:** Mobile browsers lack `getDisplayMedia()`, so `join.html` explains clearly when connected from mobile that Touchless Markup is active while desktop browsers provide WebRTC screen sharing.
-* **ROM audio/video baseline (`Solstice-Pod-Android`):**
+* **ROM audio/video baseline (`OpenPod-Android`):**
   * Software AV1 decoders (`c2.android.av1-dav1d.decoder`, `c2.android.av1.decoder`) disabled so WebRTC and streaming decode on Qualcomm Venus hardware (`OMX.qcom.video.decoder.vp8` / `vp9` / `avc` / `hevc`).
   * `STREAM_MUSIC` defaults to `15/15` (`0 dB` full-scale HDMI audio).
 
@@ -116,5 +116,5 @@ OpenPod/
 ### Phase 2: Front-Panel HDMI-IN (`TC358840`) on Android 15 (Implemented & Verified on Camera Kernel)
 * **Native HDMI-IN daemon (`daemon/pod-hdmi-daemon.c`):** Drives `/dev/pod_hdmi_cci` + `msm_camera_v2` ION capture (`CSIPHY0 -> CSID0 -> VFE0 RDI0 -> ISPIF`) with post-ISPIF `LP-11 -> HS` ordering, encodes live YCbCr 4:2:2 `UYVY` frames to Baseline JPEG in pure C (`1080p` at `21-26 fps`, `720p` at `46.5 fps`), serves single-open guarded `48 kHz` stereo `QUAT_MI2S_TX` PCM on `/audio.pcm`, and advertises multi-mode `"OpenPod HDMI"` EDIDs (`1080p60-audio`, `720p60-audio`, `xga-1024x768`, `vga-640x480`).
 * **Go + APK + Web UI integration:** Added 1.5 s loopback polling, `/stream/hdmi.mjpg` proxy, `/api/hdmi/{mode,audio,edid,init}`, `DisplayManager` `Auto (Match TV)` EDID matching (`/api/display/info`), `HdmiAudioPlayer`, TV Settings HDMI-IN rows, conditional controller controls in `join.html`, and one-click **Show HDMI-IN** idle return.
-* **Live validation:** Verified on RAM-booted camera-kernel Android 15 hardware (`4.4.302-podmin+ #7`) with live laptop HDMI-OUT (`1080p` / `720p` renegotiation, `48 kHz` audio lock, idle hide/restore, and zero crashes). Remaining packaging work is shipping the camera-enabled kernel in an official `Solstice-Pod-Android` eMMC release.
+* **Live validation:** Verified on RAM-booted camera-kernel Android 15 hardware (`4.4.302-podmin+ #7`) with live laptop HDMI-OUT (`1080p` / `720p` renegotiation, `48 kHz` audio lock, idle hide/restore, and zero crashes). Remaining packaging work is shipping the camera-enabled kernel in an official `OpenPod-Android` eMMC release.
 * **Dual-Display (`HDMI 1` + `HDMI 2`) on Android 15 (Implemented & Verified on `main`):** Added `POST /api/display/dual`, `dualDisplay` state, `role=display2` WS isolation, `SecondaryPresentation` (with proportional 4K scaling), and conditional TV Settings + `join.html` controls (`Mirror` default, `Welcome + Stage`, `HDMI-IN TV 2`, `Swap TV 1 / TV 2`). Verified simultaneously across Display 0 (`1080p`) and Display 1/2 (`4096x2160`) on `SP8096` Android 15 hardware.

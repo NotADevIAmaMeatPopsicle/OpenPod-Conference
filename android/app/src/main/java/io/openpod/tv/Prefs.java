@@ -31,11 +31,11 @@ public final class Prefs {
     }
 
     public static String getRoomName(Context ctx) {
-        return sp(ctx).getString(KEY_ROOM_NAME, "OpenPod TV");
+        return sp(ctx).getString(KEY_ROOM_NAME, "Conference Room");
     }
 
     public static void setRoomName(Context ctx, String val) {
-        sp(ctx).edit().putString(KEY_ROOM_NAME, val == null ? "OpenPod TV" : val.trim()).apply();
+        sp(ctx).edit().putString(KEY_ROOM_NAME, val == null ? "Conference Room" : val.trim()).apply();
     }
 
     public static String getSignageUrl(Context ctx) {

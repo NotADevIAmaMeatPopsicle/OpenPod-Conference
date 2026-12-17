@@ -1,10 +1,14 @@
-# OpenPod
+<p align="center">
+  <img src="web/openpod-seed-pod.png" width="96" alt="OpenPod seed-pod icon">
+</p>
+
+# OpenPod Conference
 
 ### Self-contained Android TV wireless screen sharing, Touchless Markup, signage, and Home Assistant bridge for reclaimed **Mersive Solstice Pod Gen3 (`SP8096`)** boxes.
 
-Retired Solstice Pod Gen3 units make solid living-room and conference-room Android TV hardware once they are unlocked and running **[Solstice-Pod-Android](https://github.com/NotADevIAmaMeatPopsicle/Solstice-Pod-Android)** (Android 15 / LineageOS 22.2). Earlier prototypes of OpenPod required pushing a raw Go binary over `adb` and opening a browser tab by hand. OpenPod `1.0.0` replaces that setup with a single signed Android TV APK (`io.openpod.tv`) that bundles its own static ARM64 Go server, starts cleanly from the Leanback launcher, renders edge-to-edge on your TV with no status bar or URL bar, and runs locally over your LAN with zero cloud accounts or proprietary client installs.
+Retired Solstice Pod Gen3 units make solid living-room and conference-room Android TV hardware once they are unlocked and running **[OpenPod Android](https://github.com/NotADevIAmaMeatPopsicle/OpenPod-Android)** (Android 15 / LineageOS 22.2). Earlier prototypes of OpenPod Conference required pushing a raw Go binary over `adb` and opening a browser tab by hand. OpenPod `1.0.0` replaces that setup with a single signed Android TV APK (`io.openpod.tv`) that bundles its own static ARM64 Go server, starts cleanly from the Leanback launcher, renders edge-to-edge on your TV with no status bar or URL bar, and runs locally over your LAN with zero cloud accounts or proprietary client installs.
 
-**Status:** Verified on physical `SP8096` Android 15 hardware (hardware-accelerated WebRTC `VP8` decode, scan-and-join QR auto-PIN, auto-hiding stage controls, TV-remote Settings drawer, background service indicator, Phase 2 front-panel `TC358840` HDMI-IN video + stereo PCM audio on the camera-enabled Android 15 kernel, and Dual-Display `HDMI 1` + `HDMI 2` output via `SecondaryPresentation`).
+**Status:** Verified on physical `SP8096` Android 15 hardware (hardware-accelerated WebRTC `VP8` decode, scan-and-join QR auto-PIN, auto-hiding stage controls, TV-remote Settings drawer, background service indicator, Phase 2 front-panel `TC358840` HDMI-IN video + stereo PCM audio on the camera-enabled Android 15 kernel, Dual-Display `HDMI 1` + `HDMI 2` output via `SecondaryPresentation`, tabletop room controls, scenic idle wallpapers, room auto-start, and Settings PIN protection).
 
 <p>
   <img src="https://img.shields.io/badge/Platform-Android_15_TV-2ea44f?style=flat" alt="Android 15 TV" height="18">
@@ -20,13 +24,17 @@ Retired Solstice Pod Gen3 units make solid living-room and conference-room Andro
 
 ## Screenshots
 
-| Frameless Idle Welcome Screen (QR, Screen Key & Schedule) | Edge-to-Edge Live WebRTC Stage (Auto-Hiding HUD) |
+| Tabletop Touchscreen (Scenic Wallpaper, QR & Room Controls) | Conference TV Display (Dual-Display Ready to Present) |
 | :---: | :---: |
-| ![OpenPod Android TV idle display showing scannable scan-and-join QR code, 4-digit Screen Key, room schedule, and clean protocol status](docs/images/screenshot-idle.png) | ![OpenPod fullscreen WebRTC share stage running framelessly with hardware decode and auto-hidden HUD controls](docs/images/screenshot-webrtc-stage.png) |
+| ![OpenPod Conference tabletop touchscreen showing the seed-pod icon, Coastal Calm wallpaper, scannable QR code, 4-digit Screen Key, and Moderator/Backgrounds/Clear stage/Settings controls](docs/images/screenshot-idle.png) | ![OpenPod Conference secondary TV standby display showing Cedar Room Ready to present on the Alpine Air scenic wallpaper](docs/images/screenshot-tv-display.png) |
 
-| TV Remote Settings Drawer (D-Pad First) | Background Service Badge Over TV Launcher |
+| Dual-Display & Quick Actions Settings Drawer | Room, Signage, Calendar & MQTT Settings Page |
 | :---: | :---: |
-| ![OpenPod native Android TV Settings drawer opened over the display showing live room diagnostics, quick actions, background toggles, and config fields](docs/images/screenshot-settings.png) | ![Projectivy TV home screen showing the OpenPod app banner and optional corner background indicator pill](docs/images/screenshot-bg-indicator.png) |
+| ![OpenPod native Android TV Settings drawer opened over the display showing live room diagnostics, quick actions, and Dual Display Tabletop + TV controls](docs/images/screenshot-settings.png) | ![OpenPod native Android TV Settings drawer scrolled to show Room Name, Digital Signage URL/delay, ICS Calendar URL, and Home Assistant MQTT Broker fields](docs/images/screenshot-settings-options.png) |
+
+| Edge-to-Edge Live WebRTC Stage (Auto-Hiding HUD) | Background Service Badge Over TV Launcher |
+| :---: | :---: |
+| ![OpenPod fullscreen WebRTC share stage running framelessly with hardware decode and auto-hidden HUD controls](docs/images/screenshot-webrtc-stage.png) | ![Projectivy TV home screen showing the OpenPod app banner and optional corner background indicator pill](docs/images/screenshot-bg-indicator.png) |
 
 ---
 
@@ -53,7 +61,7 @@ Everything runs directly on the Pod inside `io.openpod.tv`. Guests point any mod
 
 A few real hardware and platform boundaries to know up front:
 
-- **Front-panel HDMI-IN (`TC358840`) requires the camera kernel + root daemon:** Standard `Solstice-Pod-Android` kernels without `CONFIG_MSMB_CAMERA` hide HDMI-IN controls cleanly (`capabilities.hdmiIn: false`). On the camera-enabled Android 15 kernel, `daemon/pod-hdmi-daemon.c` exposes `/status`, `/stream.mjpg`, and `/audio.pcm` on `127.0.0.1:8085` (unencrypted HDMI sources up to `1920x1080p60`; no HDCP decryption).
+- **Front-panel HDMI-IN (`TC358840`) requires the camera kernel + root daemon:** Standard `OpenPod-Android` kernels without `CONFIG_MSMB_CAMERA` hide HDMI-IN controls cleanly (`capabilities.hdmiIn: false`). On the camera-enabled Android 15 kernel, `daemon/pod-hdmi-daemon.c` exposes `/status`, `/stream.mjpg`, and `/audio.pcm` on `127.0.0.1:8085` (unencrypted HDMI sources up to `1920x1080p60`; no HDCP decryption).
 - **Mobile browsers cannot capture their own screen via `getDisplayMedia()`:** Phones and tablets can scan the QR code to join for Touchless Markup, while desktop/laptop browsers (Chrome, Edge, Firefox) handle full screen and tab audio sharing.
 - **No Mersive OEM protocol or proprietary AirPlay/DRM:** Mersive's legacy Solstice client apps do not talk to OpenPod. AirPlay and Linux BYOM USB features are intentionally excluded so the Android TV UI has zero dead buttons.
 - **Self-signed LAN HTTPS certificate:** Browsers require HTTPS for `getDisplayMedia()` on non-localhost LAN addresses, so OpenPod generates and caches an ECDSA P-256 certificate in app storage (`cert.pem` / `key.pem`) covering the Pod's active LAN IP. First-time LAN visitors accept the browser certificate warning once.
@@ -62,8 +70,8 @@ A few real hardware and platform boundaries to know up front:
 
 ## Quick start
 
-1. Grab the latest signed **`openpod-tv.apk`** from the [Releases](https://github.com/NotADevIAmaMeatPopsicle/OpenPod/releases) page (and verify against `SHA256SUMS.txt`).
-2. Install it onto your reclaimed Android 15 Solstice Pod Gen3 (via **Pod-Patcher**, file manager/USB stick, or `adb install -r openpod-tv.apk`).
+1. Grab the latest signed **`openpod-tv.apk`** from the [Releases](https://github.com/NotADevIAmaMeatPopsicle/OpenPod-Conference/releases) page (and verify against `SHA256SUMS.txt`).
+2. Install it onto your reclaimed Android 15 Solstice Pod Gen3 (via **[OpenPod Patcher](https://github.com/NotADevIAmaMeatPopsicle/OpenPod-Patcher)**, file manager/USB stick, or `adb install -r openpod-tv.apk`).
 3. Open **OpenPod** from your Android TV / Projectivy launcher.
 4. Connect from a laptop or phone by scanning the TV QR code or visiting `https://<pod-ip>:8443/join.html` and entering the 4-digit Screen Key.
 
@@ -138,10 +146,10 @@ What `android/build-apk.sh` does:
 
 ## Related projects
 
-- **[Solstice-Pod-Hub](https://github.com/NotADevIAmaMeatPopsicle/Solstice-Pod-Hub)**: Documentation site and guide covering hardware reverse engineering, Android 15, Mainline Linux 6.12, and flashing tools for SP8096.
-- **[Solstice-Pod-Android](https://github.com/NotADevIAmaMeatPopsicle/Solstice-Pod-Android)**: Cold-booting Android 15 (LineageOS 22.2) TV port for SP8096 with 4K@60 HDMI, hardware video decode, and full-scale HDMI audio.
-- **[Solstice-Pod-Linux](https://github.com/NotADevIAmaMeatPopsicle/Solstice-Pod-Linux)**: Mainline Linux `6.12` LTS port with dual-HDMI and live `TC358840` front HDMI-IN video/audio capture for SP8096.
-- **[Pod-Patcher](https://github.com/NotADevIAmaMeatPopsicle/Pod-Patcher)**: Single-file cross-platform Rust GUI tool for flashing, backing up, and app provisioning on SP8096 Pods.
+- **[OpenPod Hub](https://github.com/NotADevIAmaMeatPopsicle/OpenPod-Hub)** ([Live Site](https://notadeviamameatpopsicle.github.io/OpenPod-Hub/)): Documentation site and guide covering hardware reverse engineering, Android 15, Mainline Linux 6.12, and flashing tools for SP8096.
+- **[OpenPod Android](https://github.com/NotADevIAmaMeatPopsicle/OpenPod-Android)**: Cold-booting Android 15 (LineageOS 22.2) TV port for SP8096 with 4K@60 HDMI, hardware video decode, and full-scale HDMI audio.
+- **[OpenPod Linux](https://github.com/NotADevIAmaMeatPopsicle/OpenPod-Linux)**: Mainline Linux `6.12` LTS port with dual-HDMI and live `TC358840` front HDMI-IN video/audio capture for SP8096.
+- **[OpenPod Patcher](https://github.com/NotADevIAmaMeatPopsicle/OpenPod-Patcher)**: Single-file cross-platform Rust GUI tool for flashing, backing up, and app provisioning on SP8096 Pods.
 
 ## License
 

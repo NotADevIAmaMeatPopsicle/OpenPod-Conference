@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to OpenPod are documented in this file.
+All notable changes to **OpenPod Conference** (`io.openpod.tv`) are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
@@ -11,8 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go backend (`main.go`) Phase 2 integration: 1.5-second daemon `/status` polling, dynamic `capabilities.hdmiIn`, `/stream/hdmi.mjpg` streaming proxy, `/api/hdmi/{mode,audio,edid,init}`, `showSeq` un-dock signaling, and `/api/display/info` `Auto (Match TV)` EDID resolver capped at `1080p60`.
 - Android TV APK (`HdmiAudioPlayer`, `OpenPodService`, `DisplayActivity`, `SettingsOverlay`, `EngineApi`): foreground-gated 48 kHz stereo `AudioTrack` playback, `DisplayManager` attached-TV resolution auto-reporting, D-pad HDMI-IN diagnostics & controls (`Auto`/`Pin`/`Hide`, `Mute`/`Unmute`, `Re-init HDMI-IN`, resolution picker), and WebView `onRenderProcessGone` crash recovery.
 - Conditional HDMI-IN UI controls in `web/index.html`, `web/display.js`, `web/join.html`, and `web/join.js` (shown only when `capabilities.hdmiIn` is true), including one-click **Show HDMI-IN** / clickable **Wired Input** card return (with automatic unmute when returning from dock) from the idle screen after docking or hiding.
-- Dual-Display (`HDMI 1` + `HDMI 2`) support (defaulting to `mirror`): Go backend (`main.go` `POST /api/display/dual`, `dualDisplay` / `capabilities.dualDisplay`, `/ws?role=display2`, and multi-display `/api/display/info`), web UI (`?display=1|2` routing and conditional `join.html` Dual-Display section), and Android TV APK (`SecondaryPresentation` with proportional 4K viewport scaling, `DisplayActivity` presentation lifecycle, `OpenPodService` multi-display reporting, and conditional `SettingsOverlay` controls: `Mirror`, `Welcome + Stage`, `HDMI-IN TV 2`, `Swap TV 1 / TV 2`), hardware-verified simultaneously on 2-display `SP8096` Android 15 hardware (`1080p` + `4096x2160`).
-- Updated [README.md](README.md), [docs/API.md](docs/API.md), and [docs/ANDROID_APP_BLUEPRINT.md](docs/ANDROID_APP_BLUEPRINT.md) for Phase 2 HDMI-IN and Dual-Display endpoints, architecture, and live hardware validation status.
+- Dual-Display (`HDMI 1` + `HDMI 2`) support (defaulting to `mirror`): Go backend (`main.go` `POST /api/display/dual`, `dualDisplay` / `capabilities.dualDisplay`, `/ws?role=display2`, and multi-display `/api/display/info`), web UI (`?display=1|2` routing and conditional `join.html` Dual-Display section), and Android TV APK (`SecondaryPresentation` with proportional 4K viewport scaling, `DisplayActivity` presentation lifecycle, `OpenPodService` multi-display reporting, and conditional `SettingsOverlay` controls: `Mirror`, `Tabletop + TV`, `HDMI-IN TV 2`, `Swap TV 1 / TV 2`), hardware-verified simultaneously on 2-display `SP8096` Android 15 hardware (`1080p` + `4096x2160`).
+- Tabletop touchscreen room controls (`RoomControl.java`), presenting flow refinements, room auto-start after reboot (`BootReceiver`), separate 4- to 8-digit Settings PIN protection (`SettingsPin.java`), and scenic idle display layouts with bundled offline wallpapers (`Alpine Air`, `Coastal Calm`, `Lunar Quiet`) plus custom wallpaper URLs (`POST /api/display/backgrounds`).
+- New **OpenPod** seed-pod brand artwork across the web UI (`web/openpod-seed-pod.png` + browser favicons on `index.html` and `join.html`) and Android TV drawables (`ic_launcher.png`, `ic_stat_openpod.png`, `tv_banner.png`).
+
+### Changed
+- Aligned repository branding and cross-project links under the **OpenPod** suite (**OpenPod Conference**, **OpenPod Hub**, **OpenPod Android**, **OpenPod Linux**, and **OpenPod Patcher**), and refreshed documentation and idle screenshots.
 
 ## [1.0.0] - 2026-12-09
 

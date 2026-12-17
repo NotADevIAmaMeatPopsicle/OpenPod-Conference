@@ -57,15 +57,13 @@ html, body {
 .room-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .room-wordmark { display: flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 700; }
 .room-wordmark .brand-badge {
-  width: 32px; height: 32px; border-radius: 9px; font-size: 14px;
-  background: #e6f4f1; color: #153a3a;
+  width: 42px; height: 42px;
 }
 .room-welcome { margin-block: auto; min-width: 0; }
 .brand-row { display: flex; align-items: center; gap: 14px; }
 .brand-badge {
-  width: 42px; height: 42px; border-radius: 12px;
-  background: linear-gradient(135deg, var(--emerald), var(--sky));
-  display: grid; place-items: center; font-weight: 800; color: #05101c; font-size: 18px;
+  width: 55px; height: 55px;
+  display: block; flex-shrink: 0; object-fit: contain;
 }
 .room-title {
   font-family: var(--font-display); font-size: clamp(30px, 6vw, 84px);
@@ -319,7 +317,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 }
 @media (max-height: 420px) {
   .tabletop #idleView { padding: 12px 18px; }
-  .tabletop .room-wordmark .brand-badge { width: 25px; height: 25px; }
+  .tabletop .room-wordmark .brand-badge { width: 33px; height: 33px; }
   .tabletop .share-heading { margin-top: 8px; }
   .tabletop .room-controls .icon-btn { min-height: 44px; }
 }

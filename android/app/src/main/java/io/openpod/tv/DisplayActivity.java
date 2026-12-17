@@ -9,7 +9,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.os.Bundle;
@@ -33,6 +32,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -219,16 +219,10 @@ public class DisplayActivity extends Activity {
         splashView.setGravity(Gravity.CENTER);
         splashView.setBackgroundColor(0xFF090D16);
 
-        TextView badge = new TextView(this);
-        badge.setText("OP");
-        badge.setTextColor(0xFF07101F);
-        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
-        badge.setGravity(Gravity.CENTER);
-        int sz = dp(76);
-        GradientDrawable gd = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR, new int[]{0xFF38BDF8, 0xFF10B981});
-        gd.setCornerRadius(dp(20));
-        badge.setBackground(gd);
+        ImageView badge = new ImageView(this);
+        badge.setImageResource(R.drawable.ic_launcher);
+        badge.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int sz = dp(88);
         splashView.addView(badge, new LinearLayout.LayoutParams(sz, sz));
 
         TextView title = new TextView(this);

@@ -106,7 +106,7 @@ public final class EngineApi {
                     obj.optString("pin", "----"),
                     obj.optString("lanIP", "127.0.0.1"),
                     obj.optString("joinUrl", ""),
-                    cfg != null ? cfg.optString("roomName", "OpenPod TV") : "OpenPod TV",
+                    cfg != null ? cfg.optString("roomName", "Conference Room") : "Conference Room",
                     obj.optString("os", "Android 15 (SP8096)"),
                     clients != null ? clients.length() : 0,
                     hdmi != null && hdmi.optBoolean("available", false),

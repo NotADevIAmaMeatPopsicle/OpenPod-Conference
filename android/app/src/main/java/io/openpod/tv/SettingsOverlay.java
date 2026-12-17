@@ -288,7 +288,7 @@ public class SettingsOverlay {
         drawer.addView(swBoot);
 
         drawer.addView(sectionTitle("Room & Integrations"));
-        etRoom = addField("Room Name", "OpenPod TV", InputType.TYPE_CLASS_TEXT);
+        etRoom = addField("Room Name", "Conference Room", InputType.TYPE_CLASS_TEXT);
         etSignageUrl = addField("Digital Signage URL (optional)", "https://...", InputType.TYPE_TEXT_VARIATION_URI);
         etSignageIdle = addField("Signage Idle Delay (seconds, 0 = off)", "0", InputType.TYPE_CLASS_NUMBER);
         etCalendarUrl = addField("ICS Calendar URL (optional)", "https://...", InputType.TYPE_TEXT_VARIATION_URI);
@@ -412,7 +412,7 @@ public class SettingsOverlay {
 
     private void saveAndApply() {
         String room = etRoom.getText().toString().trim();
-        if (room.isEmpty()) room = "OpenPod TV";
+        if (room.isEmpty()) room = "Conference Room";
         String signage = etSignageUrl.getText().toString().trim();
         int idleSec = 0;
         try { idleSec = Integer.parseInt(etSignageIdle.getText().toString().trim()); } catch (Exception ignored) {}

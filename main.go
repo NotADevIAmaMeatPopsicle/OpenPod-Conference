@@ -1187,7 +1187,7 @@ func ensureSelfSignedCert(lanIP, dir string) (tls.Certificate, error) {
 func main() {
 	httpAddr := flag.String("http", ":8080", "HTTP listen address (kiosk + REST API)")
 	tlsAddr := flag.String("https", ":8443", "HTTPS listen address (LAN WebRTC clients)")
-	room := flag.String("room", "Conference Room A", "Display room name")
+	room := flag.String("room", "Conference Room", "Display room name")
 	signage := flag.String("signage", "", "Optional HTML5 digital signage URL when idle")
 	signageSec := flag.Int("signage-idle", 0, "Seconds idle before showing digital signage (0 = off)")
 	calURL := flag.String("calendar", "", "Optional ICS/CalDAV room calendar URL")
