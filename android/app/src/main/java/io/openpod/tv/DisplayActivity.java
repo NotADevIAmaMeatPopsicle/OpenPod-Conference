@@ -277,7 +277,7 @@ public class DisplayActivity extends Activity {
     private void syncDualDisplay(EngineApi.StatusSnapshot snap) {
         String dualMode = snap.dualDisplayMode != null ? snap.dualDisplayMode : "mirror";
         Display secDisplay = findSecondaryDisplay();
-        if ("mirror".equals(dualMode) || !snap.running || secDisplay == null) {
+        if ("mirror".equals(dualMode) || !snap.running || !snap.dualDisplayAvailable || secDisplay == null) {
             dismissSecondary();
             loadMainDisplayUrl(URL_DISPLAY_1);
             return;

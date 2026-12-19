@@ -29,6 +29,7 @@ import android.widget.TextView;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
@@ -152,7 +153,7 @@ public class OpenPodService extends Service {
                 }
                 EngineApi.StatusSnapshot snap = EngineApi.fetchStatus();
                 latestSnapshot = snap;
-                if (snap.running && (snap.displayWidth == 0 || snap.displayHeight == 0)) {
+                if (snap.running) {
                     reportAttachedDisplaySync();
                 }
                 updateNotification(snap);
@@ -364,6 +365,7 @@ public class OpenPodService extends Service {
         if (pMode == null) return;
         int pw = pMode.getPhysicalWidth();
         int ph = pMode.getPhysicalHeight();
+        String pName = primary.getName() != null ? primary.getName() : "";
         int sw = 0, sh = 0;
         String sName = "";
         if (secondary != null) {
@@ -374,6 +376,24 @@ public class OpenPodService extends Service {
                 sName = secondary.getName() != null ? secondary.getName() : "";
             }
         }
+        int fb0 = readSysfsInt("/sys/class/graphics/fb0/connected");
+        int fb1 = readSysfsInt("/sys/class/graphics/fb1/connected");
+        if (fb0 >= 0 && fb1 >= 0) {
+            int physCount = (fb0 > 0 ? 1 : 0) + (fb1 > 0 ? 1 : 0);
+            if (physCount <= 1) {
+                activeCount = 1;
+                if (fb0 == 0 && fb1 > 0 && sw > 0 && sh > 0) {
+                    pw = sw;
+                    ph = sh;
+                    pName = sName;
+                }
+                sw = 0;
+                sh = 0;
+                sName = "";
+            } else {
+                activeCount = Math.min(activeCount, physCount);
+            }
+        }
         if (pw <= 0 || ph <= 0) return;
         if (activeCount < 1) activeCount = 1;
         if (pw != lastReportedDispW || ph != lastReportedDispH || activeCount != lastReportedDispCount
@@ -381,7 +401,19 @@ public class OpenPodService extends Service {
             lastReportedDispW = pw;
             lastReportedDispH = ph;
             lastReportedDispCount = activeCount;
-            EngineApi.reportDisplayInfo(pw, ph, primary.getName(), activeCount, sw, sh, sName);
+            EngineApi.reportDisplayInfo(pw, ph, pName, activeCount, sw, sh, sName);
+        }
+    }
+
+    private int readSysfsInt(String path) {
+        File f = new File(path);
+        if (!f.isFile() || !f.canRead()) return -1;
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f)))) {
+            String line = br.readLine();
+            if (line == null) return -1;
+            return Integer.parseInt(line.trim());
+        } catch (Exception ignored) {
+            return -1;
         }
     }
 
