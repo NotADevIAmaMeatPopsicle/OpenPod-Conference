@@ -147,7 +147,7 @@ What `android/build-apk.sh` does:
 ## Related projects
 
 - **[OpenPod Hub](https://github.com/NotADevIAmaMeatPopsicle/OpenPod-Hub)** ([Live Site](https://notadeviamameatpopsicle.github.io/OpenPod-Hub/)): Documentation site and guide covering hardware reverse engineering, Android 15, Mainline Linux 6.12, and flashing tools for SP8096.
-- **[OpenPod Android](https://github.com/NotADevIAmaMeatPopsicle/OpenPod-Android)**: Source-buildable Android 15 (LineageOS 22.2 Native Android TV Rev 4, `0001`-`0037` patches) port for SP8096 with 4K@60 HDMI, hardware video decode, Dolby passthrough, native HDMI-CEC HAL, and `OpenPodSettings`.
+- **[OpenPod Android](https://github.com/NotADevIAmaMeatPopsicle/OpenPod-Android)**: Source-buildable Android 15 (LineageOS 22.2 Native Android TV Rev 4, `0001`-`0038` patches) port for SP8096 with 4K@60 HDMI, hardware video decode, Dolby passthrough, native HDMI-CEC HAL, and `OpenPodSettings`.
 - **[OpenPod Linux](https://github.com/NotADevIAmaMeatPopsicle/OpenPod-Linux)**: Mainline Linux `6.12` LTS port with dual-HDMI and live `TC358840` front HDMI-IN video/audio capture for SP8096.
 - **[OpenPod Patcher](https://github.com/NotADevIAmaMeatPopsicle/OpenPod-Patcher)**: Single-file cross-platform Rust GUI tool for flashing, backing up, and app provisioning on SP8096 Pods.
 
